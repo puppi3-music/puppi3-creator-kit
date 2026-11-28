@@ -9,6 +9,10 @@ lines, since GitHub's release notes break wherever the text does.
 
 ## 1.6.4 (not released yet)
 
+**All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
+all four changes below: the bridge restarts for a few seconds (a share in progress finishes first), and on Compose
+Postiz restarts too, for about a minute.
+
 ### An on-screen hook for Reels and TikToks
 
 The Instagram and TikTok cards on the Social preview each have an On-screen hook box: a short line to show over the
@@ -43,9 +47,9 @@ right round. The "… more" in a long caption on the Social preview no longer sp
 Postiz's backend can hang at start with its API never answering, and Docker doesn't restart an unhealthy container.
 Postiz's healthcheck now restarts the backend itself once the API has been down for 4 minutes.
 
-**Your site:** the usual update; Compose picks up the new healthcheck.
+**Your site:** the usual update. On Kubernetes nothing changes: its liveness probe already restarts the pod.
 
-**Restarts:** Postiz, for about a minute.
+**Restarts:** Postiz on Compose, for about a minute.
 
 ## 1.6.3
 
