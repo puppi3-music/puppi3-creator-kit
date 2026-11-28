@@ -386,3 +386,9 @@ function fitLines(identifier, { title, text, url, listen, campaign, custom = fal
   }
   return assemble(body, tagList).split('\n');
 }
+
+// a network's on-screen hook (instagram|tiktok): custom.hooks[network], or an older custom.hook (one text for both)
+export function hookOf(custom, network) {
+  const h = custom?.hooks;
+  return h && network in h ? h[network] : custom?.hook || '';
+}

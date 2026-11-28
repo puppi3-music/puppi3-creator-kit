@@ -38,7 +38,7 @@ change.
 - `posted.json` also keeps the Story's caption (`storyCaption`, as it was when shared) for the numbers (`stats/story-match.mjs`).
 - An Instagram Story's caption (user asked: set a caption for the Story): every Story card on the Social preview has a
   "Story caption" box (`POST .../story-caption` {text}, saved on leaving it; `storyCaption` in `custom.json`, '' removes it,
-  `STORY_CAPTION_MAX` [2200]). Instagram's Graph API takes no text with a Story (no caption on STORIES media), so it's for a
+  `STORY_CAPTION_MAX` [250]). Instagram's Graph API takes no text with a Story (no caption on STORIES media), so it's for a
   Story posted by hand: the card's caption, the reminder's "Caption:" lines + "Copy caption" + "add it with Aa" (`notifyManual`
   for a #story by hand, `notifyBigDrop` for #bigdrop's; its buttons then: sticker link, sticker text, caption, Open
   Instagram, Open link, first 3). A Story Postiz posts (#story #autopost, `BIG_DROP_AUTO_STORY`) still goes with `''`; its
@@ -56,6 +56,12 @@ change.
   TikTok's Select cover -> Upload in the inbox (`TIKTOK_METHOD=UPLOAD`) or by hand. Left out where it didn't go, for an
   Instagram Story (no feed post), and for a TikTok posted straight away (`DIRECT_POST`: its cover can't be changed after).
   Real videos only: an audio clip's cover is its artwork. The cards show it as the video's poster.
+- On-screen hook (`custom.hooks.{instagram,tiktok}`, each its own, up to `HOOK_MAX` 100, one line; `hookOf` reads it,
+  an older single `custom.hook` counting for both): set in the Social preview's Instagram/TikTok feed cards
+  (`POST .../hook {network, text}`), shown over each card's mock-up. Never burned into the video, by choice (her creativity, every format works): after
+  sharing, `notifyHook` sends each network's own with a Copy button and the in-app steps (Instagram's Aa as you post the Reel, TikTok's
+  Text). Only where a step is left to add it: by hand, or TikTok's inbox; a Reel Postiz posted and a TikTok posted
+  straight away (`DIRECT_POST`) can't take it, so they're left out. Shown in the share's notes.
 - An Instagram Story's own time (user asked: post the Story at a different time): every Story card on the Social
   preview has "Post the Story at" (datetime-local in `SITE_TIMEZONE`; `POST .../story-at` {at}, `zonedTime` turns it
   into a time, refused when gone by or more than a year away; `storyAt` ISO in `custom.json`; "With the post" clears

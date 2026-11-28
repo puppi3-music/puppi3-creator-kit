@@ -205,6 +205,27 @@ export async function notifyCover({ title, cover, on }) {
   });
 }
 
+// The on-screen hook set on the Social preview (custom.hook): never burned into the video, so it comes to copy and add
+// as text in the app. on: [{ platform, auto, hook }], each network's own; one notification for each
+export async function notifyHook({ title, on }) {
+  let sent = false;
+  for (const { platform, auto, hook } of on) {
+    const step = (platform === 'Instagram'
+    ? (auto ? '- Instagram: the Reel posts as it is; text can\'t be added after, so post it yourself next time if you want it on screen.'
+      : '- Instagram: when you post the Reel, tap Aa (Text), paste it, and set when it shows.')
+    : (auto ? '- TikTok: it waits in your TikTok inbox: open it, tap Text, paste it, then post.'
+      : '- TikTok: when you post the video, tap Text, paste it, and set when it shows.'));
+    sent = (await notify({
+      title: `💬 ${platform} on-screen hook for "${title}"`,
+      message: [hook, '', step].join('\n'),
+      tags: ['speech_balloon'],
+      priority: 3,
+      actions: [{ action: 'copy', label: 'Copy hook', value: hook, clear: false }],
+    })) || sent;
+  }
+  return sent;
+}
+
 export async function notifyManual({ platform, title, url, listen, campaign, stickerUrl, stickerText, bigDrop, stickerOn = bigDrop, story, caption, attachment, kind, audiogram, drafted, count = 1, photos = [], at = null, key = null }) {
   const isIG = platform === 'Instagram';
   const what = isIG
