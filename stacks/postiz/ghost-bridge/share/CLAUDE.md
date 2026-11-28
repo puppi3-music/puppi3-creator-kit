@@ -85,8 +85,9 @@ change.
   (centred otherwise). It also fits every channel's photos to what Postiz and the platform accept (`IMAGE_RULES`:
   Postiz posts only png/jpg/gif/webp; Instagram JPEG <=1440 wide; Threads JPEG/PNG; TikTok JPEG/WebP, shorter
   side <=1080): ffmpeg converts only the ones that don't fit and uploads them; the rest go as they are.
-  A video gets the same (`fitVideo`, `VIDEO_RULES`, the strictest network's: <=1920 on the long side, <=60 fps, H.264/HEVC
-  8-bit 4:2:0, AAC <=48 kHz, one video + one audio track; user saw Threads refuse a 4K HEVC clip with FLAC audio and two
+  A video gets the same (`fitVideo`, `VIDEO_RULES`, the strictest network's: <=1920 on the long side, <=60 fps, H.264
+  8-bit 4:2:0 (HEVC re-encoded too: Threads failed a 1080p HEVC copy, hev1-tagged by ffmpeg, as only "UNKNOWN",
+  2026-11-20), AAC <=48 kHz, one video + one audio track; user saw Threads refuse a 4K HEVC clip with FLAC audio and two
   data tracks as only "UNKNOWN" after the upload, 2026-11-06): ffprobe first; one that breaks a rule becomes one copy
   for every network (the bridge shares no YouTube, so no network loses the original), re-encoding only what breaks a
   rule (H.264 CRF 20 fitted in 1920x1920 after rotation, AAC 256k), uploaded with `upload`; a video ffprobe can't

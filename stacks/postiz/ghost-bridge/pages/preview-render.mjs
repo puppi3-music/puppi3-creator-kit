@@ -51,8 +51,9 @@ function foldedText(text, fold, opts) {
   const nl = text.indexOf('\n');
   const cut = Math.min(fold, nl >= 0 ? Array.from(text.slice(0, nl)).length : Infinity);
   if (cut >= chars.length) return richText(text, opts);
-  return `<details class="fold"><summary>${richText(chars.slice(0, cut).join(''), opts)}<span class="more"> … more</span></summary>`
-    + `${richText(chars.slice(cut).join(''), opts)}</details>`;
+  // Spans, not <details>: a <details> puts the rest on a line of its own, splitting the word at the cut
+  return `<span class="fold" onclick="this.classList.add('open')">${richText(chars.slice(0, cut).join(''), opts)}`
+    + `<span class="more"> … more</span><span class="rest">${richText(chars.slice(cut).join(''), opts)}</span></span>`;
 }
 
 function avatar(e) {
@@ -262,8 +263,7 @@ display:grid;place-items:center;font-weight:600;overflow:hidden}
 .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cap{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.tag{color:var(--tag)}
 .deadlink{text-decoration:underline dotted;color:inherit}
-.fold summary{list-style:none;cursor:pointer;display:inline}.fold summary::-webkit-details-marker{display:none}
-.fold[open] .more{display:none}.more{color:var(--dim)}
+.fold{cursor:pointer}.fold.open{cursor:auto}.fold .rest,.fold.open .more{display:none}.fold.open .rest{display:inline}.more{color:var(--dim)}
 img,video{display:block;max-width:100%}.media{width:100%;border-radius:10px;border:1px solid var(--line)}
 .fill{width:100%;height:100%;object-fit:cover}
 .strip img,.strip video{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}

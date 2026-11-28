@@ -452,7 +452,8 @@ export async function handlePost(post, { again = false, only = null } = {}) {
 
   if (!isDry() && Object.values(results).some((r) => r === 'ok' || r === 'manual')) {
     const before = state[id];
-    const earlier = before ? [...(before.earlier || []), { at: before.at, results: before.results }] : undefined;
+    const earlier = before ? [...(before.earlier || []), { at: before.at, results: before.results,
+      ...(before.storyAt && { storyAt: before.storyAt }), ...('storyCaption' in before && { storyCaption: before.storyCaption }) }] : undefined;
     const kept = only && before ? Object.fromEntries(Object.entries(before.results || {}).filter(([label]) => !only.includes(label))) : {};
     // a Story at its own later time (Postiz's schedule, or the reminder in later.json): the Shared posts page says it's to come.
     // Shared again without the Story: the earlier share's time stays

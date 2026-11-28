@@ -79,3 +79,13 @@ test('pageFor: a matched Story leads to its post, as a guess; a link in the post
   assert.match(pf.pageNote, /guess/i);
   assert.equal(pageFor('instagram', { ...s, links: ['/tune/'] }, ghost, true).pageFrom, 'link');
 });
+
+test('shared again: the earlier round keeps its own Story time and caption; a kept Story result counts once', () => {
+  const s = story(185); // the first share's Story, set for 3 hours after it
+  const [x, y] = [story(310), story(310)];
+  const entry = { ...share('tune', T + 300 * MIN, 'ok'), storyAt: iso(T + 300 * MIN),
+    earlier: [{ at: iso(T), storyAt: iso(T + 180 * MIN), storyCaption: 'First', results: { 'instagram:story': 'ok' } }] };
+  matchStories([s, x, y], { p1: entry });
+  assert.deepEqual([s.share?.postId, s.caption], ['p1', 'First']);
+  assert.equal([x, y].filter((z) => z.share).length, 1);
+});
