@@ -147,9 +147,10 @@ export function fitContext() {
 
 // What a video must be for every network to take it, the strictest of them (Postiz sends the file as it is, and a
 // network that can't use it fails the post after the upload, Threads with only "UNKNOWN"): Threads at most 1920 on
-// the long side and 23-60 fps; Meta and TikTok H.264 or HEVC in 8-bit 4:2:0, AAC audio at up to 48 kHz; and only one
+// the long side and 23-60 fps; H.264 in 8-bit 4:2:0 (Meta and TikTok say HEVC too, but Threads failed a 1080p HEVC
+// copy with only "UNKNOWN": ffmpeg tags copied HEVC hev1, not a phone's hvc1), AAC audio at up to 48 kHz; and only one
 // video and one audio track (a camera's data tracks, or a second picture, get it refused too).
-export const VIDEO_RULES = { codecs: ['h264', 'hevc'], pixFmts: ['yuv420p', 'yuvj420p'], maxSide: 1920, maxFps: 60,
+export const VIDEO_RULES = { codecs: ['h264'], pixFmts: ['yuv420p', 'yuvj420p'], maxSide: 1920, maxFps: 60,
   audio: ['aac'], maxRate: 48000 };
 const fps = (r) => { const [a, b] = String(r || '').split('/').map(Number); return b ? a / b : a || 0; };
 

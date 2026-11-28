@@ -58,5 +58,9 @@ the settings it passes, and Postiz.
 - Postiz's healthcheck asks the page and the API (`/api/public/v1/integrations`, a 401 is up): Postiz runs its
   backend, frontend and orchestrator under pm2 in one container, and after a power cut the server starts every
   container at once (depends_on is only `compose up`'s), so the backend can die on Redis not being up yet
-  (2026-11-01: hours of 502s while the page loaded). Unhealthy doesn't restart it: `docker exec postiz pm2 restart
-  backend` (or restart postiz) does.
+  (2026-11-01: hours of 502s while the page loaded), or hang at start with port 3000 never open (2026-11-22, after a
+  stop/start: 0% CPU, Redis healthy). Docker doesn't restart an unhealthy container, so the healthcheck heals it: the
+  API down 4 minutes (a mark in `/dev/shm`, emptied by a container restart) -> `pm2 restart backend`, then 4 more
+  before the next. The page down alone only shows unhealthy. On Kubernetes the liveness probe restarts the pod
+  instead (`k8s/components/social/postiz.yaml`, same check without the heal). By hand: `docker exec postiz pm2
+  restart backend`. Each backend start launches two Nest servers; the second's `EADDRINUSE :3000` is expected.

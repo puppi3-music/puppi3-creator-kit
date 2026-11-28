@@ -7,6 +7,50 @@ From 1.2.2 on, each change has a `###` heading saying what it does, a short para
 (what to run, if anything) and **Restarts:** (what goes down, and for how long), each its own paragraph. The release workflow joins wrapped
 lines, since GitHub's release notes break wherever the text does.
 
+## 1.7.0
+
+**All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
+all four changes below: the bridge restarts for a few seconds (a share in progress finishes first), and on Compose
+Postiz restarts too, for about a minute.
+
+### An on-screen hook for Reels and TikToks
+
+The Instagram and TikTok cards on the Social preview each have an On-screen hook box: a short line to show over the
+start of the video. The card shows it over its picture as you type. The bridge never puts it on the video: when you
+finish the post in the app, a notification brings it to copy, so its font, place and timing are yours. The Story
+caption box is smaller too, with a 250-character limit, since it's text on the Story, not a feed caption.
+
+**Your site:** the usual update, nothing else to do.
+
+**Restarts:** the bridge, for a few seconds.
+
+### HEVC videos shared as H.264
+
+Threads failed a 1080p HEVC video that the other networks took, saying only "UNKNOWN", so an HEVC video is now
+shared as an H.264 copy, like a 4K one. Its sound is copied as it is.
+
+**Your site:** the usual update, nothing else to do. Posting an HEVC video takes a little longer, for the copy.
+
+**Restarts:** the bridge, for a few seconds.
+
+### A post shared again keeps each Story's own time and caption
+
+Each round of a post shared again keeps the Story time and caption it went with, so its Story is matched to the
+right round. The "… more" in a long caption on the Social preview no longer splits a word onto its own line.
+
+**Your site:** the usual update, nothing else to do.
+
+**Restarts:** the bridge, for a few seconds.
+
+### Postiz restarts its own backend when it hangs
+
+Postiz's backend can hang at start with its API never answering, and Docker doesn't restart an unhealthy container.
+Postiz's healthcheck now restarts the backend itself once the API has been down for 4 minutes.
+
+**Your site:** the usual update. On Kubernetes nothing changes: its liveness probe already restarts the pod.
+
+**Restarts:** Postiz on Compose, for about a minute.
+
 ## 1.6.3
 
 **All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings

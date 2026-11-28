@@ -8,9 +8,9 @@ import { CHANNELS, SKIP_TAG, BIG_DROP_TAG, BIG_DROP_AUTO_STORY, MUSIC_MODE, AUTO
   IMAGE_LIMITS, previewStore, log, isDry, loadState, recordShared, loadCustom, channelKey, DRAFT_BASE, DRAFT_PREVIEWS,
   GHOST_API_URL, SITE_TIMEZONE } from '../config.mjs';
 import { postiz, postizChannels, uploadMedia, ghostToken, ghostSiteOrigin } from '../services.mjs';
-import { notify, notifyBigDrop, notifyManual, notifyCover, moveLater, STORY_GAP_MS } from './ntfy.mjs';
+import { notify, notifyBigDrop, notifyManual, notifyCover, notifyHook, moveLater, STORY_GAP_MS } from './ntfy.mjs';
 import { bodyText, findVideo, findAudio, findGalleryImages, postLinks, findListenLink, chosenListen, splitHashtags,
-  channelText, buildLines, buildContent, campaignOf, stickerLink, tagLink, findCoverImages } from './content.mjs';
+  channelText, buildLines, buildContent, campaignOf, stickerLink, tagLink, findCoverImages, hookOf } from './content.mjs';
 import { uploadAsJpeg, fitImages, fitContext, fitVideo, makeAudiogram, POSTABLE, IMAGE_RULES, pathOf } from './media.mjs';
 
 function settingsFor(identifier, { story = false } = {}) {
@@ -78,6 +78,9 @@ export function upNextNotes({ channels, routing, campaign, custom }) {
   if (custom.sticker) notes.push(`Sticker text: "${custom.sticker}"`);
   if (custom.storyAt) notes.push(`Instagram Story: ${localTime(custom.storyAt)}`);
   if (custom.storyCaption) notes.push('Story caption set');
+  for (const [net, name] of [['instagram', 'Instagram'], ['tiktok', 'TikTok']]) {
+    if (hookOf(custom, net)) notes.push(`${name} on-screen hook: "${hookOf(custom, net)}"`);
+  }
   return notes.map((n) => `• ${n}`).join('\n');
 }
 
@@ -440,6 +443,18 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     if (on.length) { await storyGap(manual.length); await notifyCover({ title, cover, on }); }
   }
 
+  // the on-screen hook: to add as text in the app, for each Instagram/TikTok feed post that went or waits for you
+  // (Postiz posting a Reel, or TikTok with DIRECT_POST, leaves no step to add it: those are left out)
+  {
+    const waits = (i) => results[i.identifier] === 'manual' || results[i.identifier] === 'dry-run'
+      || (TIKTOK_IDS.includes(i.identifier) && results[i.identifier] === 'ok' && TIKTOK_METHOD !== 'DIRECT_POST');
+    const on = integrations.filter((i) => (INSTAGRAM_IDS.includes(i.identifier) || TIKTOK_IDS.includes(i.identifier)) && waits(i))
+      .map((i) => ({ ig: INSTAGRAM_IDS.includes(i.identifier), auto: results[i.identifier] !== 'manual' }))
+      .map(({ ig, auto }) => ({ platform: ig ? 'Instagram' : 'TikTok', auto, hook: hookOf(custom, ig ? 'instagram' : 'tiktok') }))
+      .filter((h) => h.hook);
+    if (on.length) { await storyGap(manual.length); await notifyHook({ title, on }); }
+  }
+
   if (failed.length && NOTIFY_ERRORS) {
     await notify({
       title: `⚠️ Postiz: "${title}" failed on ${failed.join(', ')}`,
@@ -452,7 +467,8 @@ export async function handlePost(post, { again = false, only = null } = {}) {
 
   if (!isDry() && Object.values(results).some((r) => r === 'ok' || r === 'manual')) {
     const before = state[id];
-    const earlier = before ? [...(before.earlier || []), { at: before.at, results: before.results }] : undefined;
+    const earlier = before ? [...(before.earlier || []), { at: before.at, results: before.results,
+      ...(before.storyAt && { storyAt: before.storyAt }), ...('storyCaption' in before && { storyCaption: before.storyCaption }) }] : undefined;
     const kept = only && before ? Object.fromEntries(Object.entries(before.results || {}).filter(([label]) => !only.includes(label))) : {};
     // a Story at its own later time (Postiz's schedule, or the reminder in later.json): the Shared posts page says it's to come.
     // Shared again without the Story: the earlier share's time stays

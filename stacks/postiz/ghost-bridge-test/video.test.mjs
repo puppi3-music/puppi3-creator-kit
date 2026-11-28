@@ -17,7 +17,7 @@ const audio = (o = {}) => ({ index: 1, codec_type: 'audio', codec_name: 'aac', s
 
 test('a video that fits every network goes as it is', () => {
   assert.equal(videoFixes({ streams: [video(), audio()] }), null);
-  assert.equal(videoFixes({ streams: [video({ codec_name: 'hevc', width: 1920, height: 1080, r_frame_rate: '60000/1001' })] }), null, 'HEVC, no sound');
+  assert.equal(videoFixes({ streams: [video({ width: 1920, height: 1080, r_frame_rate: '60000/1001' })] }), null, 'no sound');
   assert.equal(videoFixes({ streams: [] }), null, 'nothing ffprobe could read');
   assert.equal(videoFixes({ streams: [video(), audio(), { index: 2, codec_type: 'video', codec_name: 'mjpeg', disposition: { attached_pic: 1 } }] })?.extra.length, 1,
     'a cover picture inside the file is a track to drop');
@@ -29,6 +29,14 @@ test('what breaks a rule: size, codec, frame rate, 10-bit, the audio, extra trac
   assert.deepEqual(f.video, ['VP9 video', '3840x2160', '120 fps', 'yuv420p10le']);
   assert.deepEqual(f.audio, ['FLAC audio', '96 kHz']);
   assert.equal(f.extra.length, 1);
+});
+
+test('HEVC becomes H.264 even when it fits otherwise (Threads failed a copied 1080p HEVC as "UNKNOWN")', () => {
+  const f = videoFixes({ streams: [video({ codec_name: 'hevc', width: 1920, height: 1080 }), audio()] });
+  assert.deepEqual(f.video, ['HEVC video']);
+  const args = videoArgs('in.mp4', f, 'out.mp4');
+  assert.ok(args.includes('libx264') && !args.includes('-vf'), 're-encoded, not resized');
+  assert.deepEqual(args.slice(args.indexOf('-c:a'), args.indexOf('-c:a') + 2), ['-c:a', 'copy'], 'the sound copied');
 });
 
 test('ffmpeg re-encodes only what breaks a rule, keeping one video and one audio track', () => {

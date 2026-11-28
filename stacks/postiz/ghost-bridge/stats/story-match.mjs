@@ -7,12 +7,17 @@ const AFTER = { ok: 60 * 60_000, manual: 6 * 60 * 60_000 }; // Postiz posts it a
 function storyDue(posted) {
   const due = [];
   for (const [postId, entry] of Object.entries(posted || {})) {
-    const rounds = [...(entry.earlier || []), { at: entry.at, results: entry.results, last: true }];
+    // a round's own Story time (earlier rounds keep theirs); a Story result kept through a later round counts once
+    const rounds = [...(entry.earlier || []), { ...entry, last: true }];
+    const seen = new Set();
     for (const round of rounds) {
       const result = Object.entries(round.results || {})
         .find(([label, r]) => label.endsWith(':story') && AFTER[r])?.[1];
-      const when = Date.parse((round.last && entry.storyAt) || round.at);
-      if (result && when) due.push({ key: `${postId}@${when}`, postId, entry, result, when });
+      const when = Date.parse(round.storyAt || round.at);
+      if (!result || !when || seen.has(when)) continue;
+      seen.add(when);
+      const caption = 'storyCaption' in round ? round.storyCaption : undefined;
+      due.push({ key: `${postId}@${when}`, postId, entry, result, when, caption });
     }
   }
   return due;
@@ -32,7 +37,7 @@ export function matchStories(stories, posted, custom = {}) {
     if (!d) continue;
     taken.add(d.key);
     s.share = { key: d.key, postId: d.postId, title: d.entry.title || '', url: d.entry.url || '',
-      caption: 'storyCaption' in d.entry ? d.entry.storyCaption : custom[d.postId]?.storyCaption || '',
+      caption: d.caption ?? custom[d.postId]?.storyCaption ?? '',
       by: d.result === 'ok' ? 'postiz' : 'hand' };
   }
   for (const s of stories) {

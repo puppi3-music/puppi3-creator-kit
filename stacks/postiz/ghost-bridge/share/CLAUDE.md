@@ -38,7 +38,7 @@ change.
 - `posted.json` also keeps the Story's caption (`storyCaption`, as it was when shared) for the numbers (`stats/story-match.mjs`).
 - An Instagram Story's caption (user asked: set a caption for the Story): every Story card on the Social preview has a
   "Story caption" box (`POST .../story-caption` {text}, saved on leaving it; `storyCaption` in `custom.json`, '' removes it,
-  `STORY_CAPTION_MAX` [2200]). Instagram's Graph API takes no text with a Story (no caption on STORIES media), so it's for a
+  `STORY_CAPTION_MAX` [250]). Instagram's Graph API takes no text with a Story (no caption on STORIES media), so it's for a
   Story posted by hand: the card's caption, the reminder's "Caption:" lines + "Copy caption" + "add it with Aa" (`notifyManual`
   for a #story by hand, `notifyBigDrop` for #bigdrop's; its buttons then: sticker link, sticker text, caption, Open
   Instagram, Open link, first 3). A Story Postiz posts (#story #autopost, `BIG_DROP_AUTO_STORY`) still goes with `''`; its
@@ -56,6 +56,12 @@ change.
   TikTok's Select cover -> Upload in the inbox (`TIKTOK_METHOD=UPLOAD`) or by hand. Left out where it didn't go, for an
   Instagram Story (no feed post), and for a TikTok posted straight away (`DIRECT_POST`: its cover can't be changed after).
   Real videos only: an audio clip's cover is its artwork. The cards show it as the video's poster.
+- On-screen hook (`custom.hooks.{instagram,tiktok}`, each its own, up to `HOOK_MAX` 100, one line; `hookOf` reads it,
+  an older single `custom.hook` counting for both): set in the Social preview's Instagram/TikTok feed cards
+  (`POST .../hook {network, text}`), shown over each card's mock-up. Never burned into the video, by choice (her creativity, every format works): after
+  sharing, `notifyHook` sends each network's own with a Copy button and the in-app steps (Instagram's Aa as you post the Reel, TikTok's
+  Text). Only where a step is left to add it: by hand, or TikTok's inbox; a Reel Postiz posted and a TikTok posted
+  straight away (`DIRECT_POST`) can't take it, so they're left out. Shown in the share's notes.
 - An Instagram Story's own time (user asked: post the Story at a different time): every Story card on the Social
   preview has "Post the Story at" (datetime-local in `SITE_TIMEZONE`; `POST .../story-at` {at}, `zonedTime` turns it
   into a time, refused when gone by or more than a year away; `storyAt` ISO in `custom.json`; "With the post" clears
@@ -85,8 +91,9 @@ change.
   (centred otherwise). It also fits every channel's photos to what Postiz and the platform accept (`IMAGE_RULES`:
   Postiz posts only png/jpg/gif/webp; Instagram JPEG <=1440 wide; Threads JPEG/PNG; TikTok JPEG/WebP, shorter
   side <=1080): ffmpeg converts only the ones that don't fit and uploads them; the rest go as they are.
-  A video gets the same (`fitVideo`, `VIDEO_RULES`, the strictest network's: <=1920 on the long side, <=60 fps, H.264/HEVC
-  8-bit 4:2:0, AAC <=48 kHz, one video + one audio track; user saw Threads refuse a 4K HEVC clip with FLAC audio and two
+  A video gets the same (`fitVideo`, `VIDEO_RULES`, the strictest network's: <=1920 on the long side, <=60 fps, H.264
+  8-bit 4:2:0 (HEVC re-encoded too: Threads failed a 1080p HEVC copy, hev1-tagged by ffmpeg, as only "UNKNOWN",
+  2026-11-20), AAC <=48 kHz, one video + one audio track; user saw Threads refuse a 4K HEVC clip with FLAC audio and two
   data tracks as only "UNKNOWN" after the upload, 2026-11-06): ffprobe first; one that breaks a rule becomes one copy
   for every network (the bridge shares no YouTube, so no network loses the original), re-encoding only what breaks a
   rule (H.264 CRF 20 fitted in 1920x1920 after rotation, AAC 256k), uploaded with `upload`; a video ffprobe can't

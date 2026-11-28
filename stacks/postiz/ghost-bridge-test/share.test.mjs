@@ -87,7 +87,7 @@ test('a 4K video with FLAC audio and a camera\'s data tracks: the preview says i
     { index: 2, codec_type: 'data', codec_name: 'none' }, { index: 3, codec_type: 'data', codec_name: 'none' }] });
   try {
     const pv = await share({ html: '<video src="/content/media/clip.mp4"></video>', tags: tags('#AutoPost') });
-    assert.equal(pv.media.fixed, '3840x2160, FLAC audio, 2 extra tracks -> H.264 at most 1920, AAC');
+    assert.equal(pv.media.fixed, 'HEVC video, 3840x2160, FLAC audio, 2 extra tracks -> H.264 at most 1920, AAC');
     assert.deepEqual(pv.byLabel.threads.media.map((m) => m.kind), ['video'], 'still posted, as the fitted copy');
     assert.ok(pv.log.some((l) => l.includes('video would be made to fit every network')), 'a draft preview only says so');
   } finally { videoTools.probe = fitsAsItIs; }

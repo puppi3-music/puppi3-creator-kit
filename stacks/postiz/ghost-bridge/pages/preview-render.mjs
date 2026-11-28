@@ -51,8 +51,9 @@ function foldedText(text, fold, opts) {
   const nl = text.indexOf('\n');
   const cut = Math.min(fold, nl >= 0 ? Array.from(text.slice(0, nl)).length : Infinity);
   if (cut >= chars.length) return richText(text, opts);
-  return `<details class="fold"><summary>${richText(chars.slice(0, cut).join(''), opts)}<span class="more"> … more</span></summary>`
-    + `${richText(chars.slice(cut).join(''), opts)}</details>`;
+  // Spans, not <details>: a <details> puts the rest on a line of its own, splitting the word at the cut
+  return `<span class="fold" onclick="this.classList.add('open')">${richText(chars.slice(0, cut).join(''), opts)}`
+    + `<span class="more"> … more</span><span class="rest">${richText(chars.slice(cut).join(''), opts)}</span></span>`;
 }
 
 function avatar(e) {
@@ -98,7 +99,7 @@ function mediaSet(list, { grid = false, cls = '', ...opts } = {}) {
 
 function previewCard(e, pv, s) {
   const { LIMITS, IMAGE_LIMITS, INSTAGRAM_IDS, TIKTOK_IDS, NO_LINK_IDS, CUSTOM_CHANNELS, CUSTOM_MAX, STICKER_TEXT_MAX, MANUAL_DRAFTS,
-    channelKey, STORY_CAPTION_MAX = 2200 } = s;
+    channelKey, STORY_CAPTION_MAX = 250, HOOK_MAX = 100 } = s;
   const p = PLATFORMS[e.idf] || { name: e.idf, hard: 500 };
   const story = e.label.endsWith(':story');
   const isIG = INSTAGRAM_IDS.includes(e.idf);
@@ -120,6 +121,12 @@ function previewCard(e, pv, s) {
   // Instagram feed photos: placed as saved; on a draft preview they can be dragged
   const frames = isIG && !story && list[0]?.kind === 'image' ? pv.custom?.frames || {} : null;
   const pan = !!(frames && pv.draft);
+  // the on-screen hook (pv.custom.hook) over an Instagram/TikTok feed post, as you'd add it with text in the app; on a
+  // draft it's always there (hidden while empty) so typing in the hook box shows it live
+  const hookNet = isIG ? 'instagram' : 'tiktok';
+  const hookText = !story && (isIG || isTT) ? hookOf(pv.custom, hookNet) : '';
+  const hookOver = !story && (isIG || isTT) && (hookText || pv.draft)
+    ? `<div class="hook-over" data-hook-over="${hookNet}"${hookText ? '' : ' hidden'}>${esc(hookText)}</div>` : '';
 
   let body;
   if (e.status === 'skip') {
@@ -134,13 +141,13 @@ function previewCard(e, pv, s) {
         : 'stickerAuto' in e ? 'No caption and no sticker.'
         : 'No caption. Add a link sticker in the app.'}</div>`;
   } else if (isTT) {
-    body = `<div class="phone${video}">${mediaSet(list, { cls: 'fill' }) || '<div class="nomedia">No media</div>'}
+    body = `<div class="phone${video}">${mediaSet(list, { cls: 'fill' }) || '<div class="nomedia">No media</div>'}${hookOver}
       <div class="rail">${avatar(e)}<span class="icons col">${icons('heart', 'comment', 'bookmark', 'share')}</span></div>
       <div class="over bottom"><b>@${who}</b><div class="cap">${foldedText(e.caption, p.fold, p)}</div>
       <div class="soft">♫ ${pv.media?.audiogram ? 'original sound - your audio clip' : pv.media?.kind === 'video' ? 'original sound' : 'Add a sound in the app'}</div></div></div>`;
   } else if (isIG) {
     body = `<header class="who">${avatar(e)}<b>${who}</b><span class="grow"></span><span class="icons">${icons('dots')}</span></header>
-      <div class="square${pv.media?.kind === 'video' ? ' reel' : `" data-fit="1${pan ? '" data-pan="1' : ''}`}">${mediaSet(list, { cls: 'fill', frames, pan })}</div>
+      <div class="square${pv.media?.kind === 'video' ? ' reel' : `" data-fit="1${pan ? '" data-pan="1' : ''}`}">${mediaSet(list, { cls: 'fill', frames, pan })}${hookOver}</div>
       ${pan ? '<div class="pan-note">Drag a photo to line it up in the frame (double-click centres it). It\'s cropped like this when it posts.</div>' : ''}
       <div class="icons bar">${icons('heart', 'comment', 'send', '|', 'bookmark')}</div>
       <div class="cap"><b>${who}</b> ${foldedText(e.caption, p.fold, p)}</div><div class="dim small">Just now</div>`;
@@ -201,7 +208,7 @@ function previewCard(e, pv, s) {
   const captionEditor = !pv.draft || !story ? ''
     : `<div class="editor"><label class="toggle" for="story-caption">Story caption</label>`
       + `<span class="lsaved csaved" aria-live="polite"></span><div class="box">`
-      + `<textarea id="story-caption" data-story-caption rows="3" maxlength="${STORY_CAPTION_MAX}" spellcheck="true"`
+      + `<textarea id="story-caption" class="short" data-story-caption rows="2" maxlength="${STORY_CAPTION_MAX}" spellcheck="true"`
       + ` placeholder="Text for the Story (optional)">${esc(storyCaption)}</textarea>`
       + `<div class="hint">${e.status === 'auto' ? `<b>Postiz posts this Story, and Instagram's API takes no text with a Story,`
         + ` so this isn't used.</b> Add ${esc(s.MANUALPOST_TAG || '#manualpost')} to post it yourself with it.`
@@ -224,9 +231,19 @@ function previewCard(e, pv, s) {
         + ' (TIKTOK_METHOD=DIRECT_POST), and a posted TikTok\'s cover can\'t be changed</b>'}).`
         : 'The networks use the video\'s first frame. Pick a picture and a notification brings it to set as the cover in the app.'}`
       + ' Their APIs can\'t set a cover image.</div></div>';
+  // Draft previews, an Instagram/TikTok feed post: the optional on-screen hook (hookOf: each its own), saved on
+  // leaving the box. Only a reminder: you add it as text in the app, so the video goes as it is
+  const hook = hookText;
+  const hookEditor = !pv.draft || story || e.status === 'skip' || !(isIG || isTT) ? ''
+    : `<div class="editor"><label class="toggle" for="hook-${escAttr(e.label)}">On-screen hook</label>`
+      + `<span class="lsaved hsaved" aria-live="polite"></span><div class="box">`
+      + `<input type="text" class="line" id="hook-${escAttr(e.label)}" data-hook="${hookNet}" maxlength="${HOOK_MAX}" spellcheck="true"`
+      + ` placeholder="Text to put on screen (optional)" value="${escAttr(hook)}">`
+      + `<div class="hint">Just for ${isIG ? 'Instagram' : 'TikTok'}. It isn't put on the video: a notification brings it to copy, and you`
+      + ' add it as text in the app, with its fonts and timing. Saves when you click away.</div></div></div>';
   // Draft previews: the channel's own text, behind a checkbox (saved as you type)
-  const editor = !pv.draft ? '' : story ? timeEditor + captionEditor + stickerEditor : e.status === 'skip' || !CUSTOM_CHANNELS.includes(key) ? coverEditor
-    : coverEditor + `<div class="editor"><label class="toggle"><input type="checkbox" data-custom="${key}"${own ? ' checked' : ''}>`
+  const editor = !pv.draft ? '' : story ? timeEditor + captionEditor + stickerEditor : e.status === 'skip' || !CUSTOM_CHANNELS.includes(key) ? coverEditor + hookEditor
+    : coverEditor + hookEditor + `<div class="editor"><label class="toggle"><input type="checkbox" data-custom="${key}"${own ? ' checked' : ''}>`
       + ` Modify text for ${esc(p.name)}</label><div class="box"${own ? '' : ' hidden'}>`
       + `<textarea data-channel="${key}" data-auto="${escAttr(auto)}" rows="5" maxlength="${CUSTOM_MAX}" spellcheck="true">${esc(own || auto)}</textarea>`
       + `<div class="emeta"><span class="len"></span><span class="saved" aria-live="polite">${own ? 'Saved' : ''}</span></div>`
@@ -262,15 +279,17 @@ display:grid;place-items:center;font-weight:600;overflow:hidden}
 .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cap{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.tag{color:var(--tag)}
 .deadlink{text-decoration:underline dotted;color:inherit}
-.fold summary{list-style:none;cursor:pointer;display:inline}.fold summary::-webkit-details-marker{display:none}
-.fold[open] .more{display:none}.more{color:var(--dim)}
+.fold{cursor:pointer}.fold.open{cursor:auto}.fold .rest,.fold.open .more{display:none}.fold.open .rest{display:inline}.more{color:var(--dim)}
 img,video{display:block;max-width:100%}.media{width:100%;border-radius:10px;border:1px solid var(--line)}
 .fill{width:100%;height:100%;object-fit:cover}
 .strip img,.strip video{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
 .phone img,.phone video{object-fit:contain}
 [data-pan] img{cursor:grab;touch-action:none;user-select:none}[data-pan] img:active{cursor:grabbing}
 .pan-note{font-size:12px;color:var(--dim);margin:6px 0 0}
-.square{aspect-ratio:4/5;background:#000;margin:0 -14px}.square.reel{aspect-ratio:9/16}
+.square{position:relative;aspect-ratio:4/5;background:#000;margin:0 -14px}
+.hook-over{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:2;background:#fff;color:#16161a;font-weight:700;
+font-size:15px;line-height:1.25;text-align:center;padding:6px 12px;border-radius:8px;max-width:80%;width:max-content;
+overflow-wrap:anywhere;pointer-events:none}.square.reel{aspect-ratio:9/16}
 .square>a,.phone>a,.strip>a{display:contents}
 .swipe{position:relative;height:100%}.strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
@@ -306,9 +325,10 @@ overflow:hidden;text-overflow:ellipsis}.sticker.plain{color:#16161a}
 .skipped{color:var(--dim);padding:24px 0;text-align:center}
 .count{font-size:12px;color:var(--dim);margin-top:10px}.count.over{color:var(--skip);font-weight:600}
 .editor{margin:0 0 12px}.toggle{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
-.box{margin-top:8px}.box textarea{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:8px;
+.box{margin-top:8px}.box textarea,.box input.line{width:100%;min-height:110px;resize:vertical;border:1px solid var(--line);border-radius:8px;
 background:var(--bg);color:var(--text);font:inherit;font-size:14px;padding:8px 10px}
-.box textarea:focus{outline:2px solid var(--link);outline-offset:-1px}
+.box textarea.short{min-height:0}.box input.line{min-height:0}
+.box textarea:focus,.box input.line:focus{outline:2px solid var(--link);outline-offset:-1px}
 .emeta{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:4px}.saved.err{color:var(--skip)}
 .hint{font-size:12px;color:var(--dim);margin-top:4px}.card.busy .mock{opacity:.6;transition:opacity .2s}
 .editor .box label[for]{display:block;margin-top:8px;font-weight:600}
@@ -448,6 +468,10 @@ document.addEventListener('change', function (e) {
   save(cb.dataset.custom, cb.checked ? ta.value : '', cb.checked ? ta : null);
 });
 document.addEventListener('input', function (e) {
+  if (e.target.matches('[data-hook]')) {
+    var o = e.target.closest('.card').querySelector('[data-hook-over]');
+    if (o) { o.textContent = e.target.value.trim(); o.hidden = !o.textContent; }
+  }
   var ta = e.target.closest('textarea[data-channel]'); if (!ta) return;
   var ch = ta.dataset.channel; lenOf(ta); status(ch, 'Saving…');
   clearTimeout(timers[ch]); timers[ch] = setTimeout(function () { save(ch, ta.value, ta); }, 700);
@@ -534,7 +558,9 @@ document.addEventListener('change', function (e) {
   else if (e.target.matches('[data-sticker]')) saveMore('sticker', { text: e.target.value.trim() }, document.querySelector('.ssaved'));
   else if (e.target.matches('[data-cover]')) saveMore('cover', { src: e.target.value }, e.target.closest('.editor').querySelector('.vsaved'));
   else if (e.target.matches('[data-cover-upload]') && e.target.files[0]) uploadCover(e.target.files[0], e.target.closest('.editor').querySelector('.vsaved'));
-  else if (e.target.matches('[data-story-caption]')) saveMore('story-caption', { text: e.target.value.trim() }, document.querySelector('.csaved'));
+  else if (e.target.matches('[data-hook]')) {
+    saveMore('hook', { network: e.target.dataset.hook, text: e.target.value.trim() }, e.target.closest('.editor').querySelector('.hsaved'));
+  } else if (e.target.matches('[data-story-caption]')) saveMore('story-caption', { text: e.target.value.trim() }, document.querySelector('.csaved'));
 });
 })();`;
 
@@ -637,6 +663,13 @@ function listenPicker(pv, s) {
 }
 
 // s: the bridge's settings the cards show (limits, channel ids, tags...), see PREVIEW_SETTINGS there
+// a network's on-screen hook: custom.hooks[network], or an older custom.hook (one text for both); share/content's
+// hookOf is the same (this file imports nothing of the bridge's)
+function hookOf(custom, network) {
+  const h = custom?.hooks;
+  return h && network in h ? h[network] : custom?.hook || '';
+}
+
 export function renderPreview(pv, s) {
   const { BIG_DROP_TAG, STORY_TAG } = s;
   const post = pv.post;

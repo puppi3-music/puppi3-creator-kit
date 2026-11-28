@@ -82,7 +82,7 @@ Admin API (JWT from `GHOST_ADMIN_API_KEY`).
 
 ### `share/content.mjs`
 Reading Ghost's HTML, then each channel's caption fitted to its limits, the featured link's line (`featuredLine`), tagged links.
-- Exports: `bodyText`, `LINK_RE`, `findVideo`, `findCoverImages`, `findAudio`, `findAudioThumb`, `findGalleryImages`, `clipFromTags`, `cleanLink`, `postLinks`, `findListenLink`, `chosenListen`, `featuredLine`, `splitHashtags`, `channelText`, `buildLines`, `buildContent`, `tagLink`, `campaignOf`, `stickerLink`
+- Exports: `bodyText`, `LINK_RE`, `findVideo`, `findCoverImages`, `findAudio`, `findAudioThumb`, `findGalleryImages`, `clipFromTags`, `cleanLink`, `postLinks`, `findListenLink`, `chosenListen`, `featuredLine`, `splitHashtags`, `channelText`, `buildLines`, `buildContent`, `tagLink`, `campaignOf`, `stickerLink`, `hookOf`
 - Imports: config, pages/preview (`esc`)
 
 ### `share/media.mjs`
@@ -94,7 +94,7 @@ the video made to fit every network when it doesn't (`VIDEO_RULES`, `fitVideo`),
 ### `share/ntfy.mjs`
 Sending to ntfy (4096-byte cut), the "finish in the app" and #bigdrop Story notifications, take-off notices, and
 notifications kept for a time (a Story's own: later.json, sent when due).
-- Exports: `notify`, `notifyManual`, `notifyBigDrop`, `notifyCover`, `fitMessage`, `STORY_GAP_MS`, `startTakeOffNotices`, `notifyAt`, `moveLater`, `sendDueLater`, `startLaterNotices`, `whenText`
+- Exports: `notify`, `notifyManual`, `notifyBigDrop`, `notifyCover`, `notifyHook`, `fitMessage`, `STORY_GAP_MS`, `startTakeOffNotices`, `notifyAt`, `moveLater`, `sendDueLater`, `startLaterNotices`, `whenText`
 - Imports: config, pages/previews (`photoPage`), share/content (`stickerLink`), stats/history
 
 ### `share/pfp.mjs`
@@ -119,11 +119,11 @@ Renders preview pages (each channel's mock-up, and a published post's Share agai
 ### `pages/preview-routes.mjs`
 Dry-run previews written to `data/previews/` and served; photo pages (photos.json, `PHOTO_PAGE_DAYS`); the draft
 Social preview (`staffSignedIn` via Ghost's session cookie, cached per a hash of the post Ghost sends) and its saves (custom text,
-featured link, frames, the Reel/TikTok cover (picked, or uploaded to Ghost's images), the Story's sticker, time and caption).
+featured link, frames, the Reel/TikTok cover (picked, or uploaded to Ghost's images), the Story's sticker, time and caption, the Reel/TikTok on-screen hook).
 - Exports: `writePreview`, `servePreview`, `serveFile`, `PREVIEW_SETTINGS`, `draftPage`, `photoPage`, `servePhotos`, `serveDraftPreview`, `cleanDraftMedia`, `sendJson`, `zonedTime`
 - Imports: config, services, pages/preview, share/content, share/share (`handlePost`, run fully dry; `moveStory`), stats/ads (`serveBoosts`)
 - Routes (called from ghost-bridge.mjs): `/previews/...`, `<PHOTOS_BASE>/<id>/[n]`, `/ghost/social-preview/` (Shared posts),
-  `/ghost/social-preview/<uuid>/` + `POST .../custom`, `.../listen`, `.../frame`, `.../cover`, `.../cover-upload`, `.../sticker`, `.../story-at`, `.../story-caption`, `.../share`
+  `/ghost/social-preview/<uuid>/` + `POST .../custom`, `.../listen`, `.../frame`, `.../cover`, `.../cover-upload`, `.../sticker`, `.../story-at`, `.../story-caption`, `.../hook`, `.../share`
   (with ghost-bridge.mjs's `sharing` and its share, passed in: no import of it)
 
 ### `stats/stats.mjs`

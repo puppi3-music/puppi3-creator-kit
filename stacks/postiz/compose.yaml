@@ -71,9 +71,19 @@ services:
       - traefik.http.routers.postiz.middlewares=cloudflare-only@file,real-ip@file
       - traefik.http.services.postiz.loadbalancer.server.port=5000
     # The page and the API (any answer under 500; the API's 401 without a key is fine): a backend that died while the
-    # page still loads (started before Redis, after a power cut) shows as unhealthy
+    # page still loads (started before Redis, after a power cut) shows as unhealthy. Docker doesn't restart an unhealthy
+    # container, so when the API has been down for 4 minutes the check restarts the backend itself (pm2): it can also
+    # hang at start with the port never open. The mark is in /dev/shm, which a container restart empties.
     healthcheck:
-      test: ["CMD", "node", "-e", "const ok=(p)=>new Promise((y,n)=>{const r=require('http').get('http://localhost:5000'+p,(res)=>{res.resume();res.statusCode<500?y():n()});r.on('error',n);r.setTimeout(4000,()=>{r.destroy();n()})});Promise.all([ok('/'),ok('/api/public/v1/integrations')]).then(()=>process.exit(0),()=>process.exit(1))"]
+      test:
+        - CMD-SHELL
+        - >-
+          c='const r=require("http").get("http://localhost:5000"+process.argv[1],(s)=>{s.resume();process.exit(s.statusCode<500?0:1)});r.on("error",()=>process.exit(1));r.setTimeout(4000,()=>process.exit(1))';
+          f=/dev/shm/postiz-api-down;
+          if node -e "$$c" /api/public/v1/integrations; then rm -f $$f; node -e "$$c" /; exit $$?; fi;
+          [ -f $$f ] || date +%s > $$f;
+          if [ $$(( $$(date +%s) - $$(cat $$f) )) -ge 240 ]; then pm2 restart backend > /dev/null 2>&1; rm -f $$f; fi;
+          exit 1
       interval: 30s
       timeout: 10s
       retries: 5
