@@ -3,7 +3,7 @@
    - Click beacons: links followed to other sites (kind=out), and the LIVE NOW bar's plays and hiccups (live-bar.js),
      counted by the kit's bridge at POST /.site/click (which page and which link, nothing about the visitor).
    - The Social preview button on Ghost's draft previews (/p/<uuid>/): opens the bridge's preview of what publishing
-     would post, for staff signed in to Ghost Admin. In Ghost Admin's View site, a Shared posts button: the bridge's
+     would post, for staff signed in to Ghost Admin. In Ghost Admin's View site, a Social queue button: the bridge's
      list of posts shared, where one can be shared again.
    - Icons beside links to the other platforms a creator is on (SoundCloud, Patreon, Substack, Vimeo…) in the footer's
      secondary navigation: Ghost's own social accounts don't cover them, so a site adds them as navigation links and the kit recognises the address. */
@@ -34,34 +34,36 @@
     document.addEventListener('click', linkOut, true);
     document.addEventListener('auxclick', linkOut, true);
 
-    /* The Social preview button: only on a draft's preview page */
-    var preview = location.pathname.match(/^\/p\/([0-9a-f-]{36})\/?$/);
-    if (preview) {
-        var button = document.createElement('a');
-        button.className = 'kit-preview-button';
-        button.href = '/ghost/social-preview/' + preview[1] + '/';
-        button.target = '_blank';
-        button.rel = 'noopener';
-        button.textContent = 'Social preview';
-        document.body.appendChild(button);
+    /* The staff buttons share one box in the corner, stacked: a draft's preview inside Ghost Admin gets both, which
+       sat on top of each other when each was placed on its own */
+    function staffButton(href, text, extra) {
+        var box = document.querySelector('.kit-staff-buttons');
+        if (!box) {
+            box = document.createElement('div');
+            box.className = 'kit-staff-buttons';
+            document.body.appendChild(box);
+        }
+        var a = document.createElement('a');
+        a.className = 'kit-preview-button' + (extra ? ' ' + extra : '');
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = text;
+        box.appendChild(a);
     }
 
-    /* The Shared posts button: only inside Ghost Admin's View site (the site in a frame on /ghost/; Settings' design
+    /* The Social preview button: only on a draft's preview page */
+    var preview = location.pathname.match(/^\/p\/([0-9a-f-]{36})\/?$/);
+    if (preview) staffButton('/ghost/social-preview/' + preview[1] + '/', 'Social preview');
+
+    /* The Social queue button: only inside Ghost Admin's View site (the site in a frame on /ghost/; Settings' design
        previews are /ghost/ pages or about:srcdoc themselves, so they don't get it) */
     var inAdmin = false;
     try {
         inAdmin = window.parent !== window && window.parent.location.pathname.indexOf('/ghost') === 0
             && /^https?:$/.test(location.protocol) && location.pathname.indexOf('/ghost') !== 0;
     } catch (e) { /* framed by another site */ }
-    if (inAdmin) {
-        var shared = document.createElement('a');
-        shared.className = 'kit-preview-button';
-        shared.href = '/ghost/social-preview/';
-        shared.target = '_blank';
-        shared.rel = 'noopener';
-        shared.textContent = 'Shared posts';
-        document.body.appendChild(shared);
-    }
+    if (inAdmin) staffButton('/ghost/social-preview/', 'Social queue', 'kit-preview-button--queue');
 
     /* Links to other platforms in the footer's navigation get their service's icon (partials/kit/icons.hbs) */
     var SERVICES = [

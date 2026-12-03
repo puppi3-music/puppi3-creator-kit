@@ -152,7 +152,7 @@ try {
     await page.goto(`${BASE}/${published.slug}/`);
     check(await page.locator('a.kit-preview-button').count() === 0, 'a published post has no Social preview button');
 
-    // Ghost Admin's View site (the site in a frame on /ghost/) gets the Shared posts button; Settings' design previews don't
+    // Ghost Admin's View site (the site in a frame on /ghost/) gets the Social queue button; Settings' design previews don't
     const [name, value] = cookie.split(/=(.*)/);
     await context.addCookies([{ name, value, domain: new URL(BASE).hostname, path: '/ghost' }]);
     const admin = await context.newPage();
@@ -164,12 +164,12 @@ try {
         else await admin.waitForTimeout(500);
     }
     check(!!shared && await shared.count() === 1 && (await shared.getAttribute('href')) === '/ghost/social-preview/' &&
-        (await shared.textContent()) === 'Shared posts', "Ghost Admin's View site has the Shared posts button");
+        (await shared.textContent()) === 'Social queue', "Ghost Admin's View site has the Social queue button");
     await admin.goto(`${BASE}/ghost/#/settings/design/edit`);
     await admin.waitForTimeout(8000);
     let inPreviews = 0;
     for (const f of admin.frames()) if (f !== admin.mainFrame()) inPreviews += await f.locator('a.kit-preview-button').count().catch(() => 0);
-    check(inPreviews === 0, "Settings' design previews have no Shared posts button");
+    check(inPreviews === 0, "Settings' design previews have no Social queue button");
     await admin.close();
 
     // Turned off: no Live stream URL, no bar
