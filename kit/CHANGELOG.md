@@ -11,7 +11,7 @@ lines, since GitHub's release notes break wherever the text does.
 
 **All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
 the bridge's changes below (the bridge restarts for a few seconds; a share in progress finishes first). The stacked
-buttons are in the theme: build and upload it again (`kit/theme-zip.sh`).
+buttons are in the theme: upload this release's theme zip in Ghost (the Operations guide's update steps).
 
 ### Videos made to fit ahead, and a faster Social preview
 
@@ -55,7 +55,8 @@ the Social queue, since it shows drafts and scheduled posts too.
 A draft's preview opened inside Ghost Admin's View site has both the Social preview and the Social queue buttons,
 which sat on top of each other. They now stack in one box in the corner, Social queue underneath.
 
-**Your site:** build and upload the theme again (`kit/theme-zip.sh`).
+**Your site:** upload this release's theme zip in Ghost (`puppi3-creator-kit-theme.zip`, the Operations guide's
+update steps). Until then the two buttons keep covering each other there.
 
 **Restarts:** nothing.
 
