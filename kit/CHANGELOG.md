@@ -7,6 +7,58 @@ From 1.2.2 on, each change has a `###` heading saying what it does, a short para
 (what to run, if anything) and **Restarts:** (what goes down, and for how long), each its own paragraph. The release workflow joins wrapped
 lines, since GitHub's release notes break wherever the text does.
 
+## 1.7.1 (not released yet)
+
+**All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
+the bridge's changes below (the bridge restarts for a few seconds; a share in progress finishes first). The stacked
+buttons are in the theme: build and upload it again (`kit/theme-zip.sh`).
+
+### Videos made to fit ahead, and a faster Social preview
+
+A video a network can't take (4K, HEVC, FLAC sound...) used to be made to fit when the post went out, which took
+minutes. Now the bridge makes that copy in the background while the post is a draft or scheduled, checking every
+`VIDEO_PREP_MINUTES` (5; 0 goes back to making it only when shared), and the Social preview's media line says whether
+it's being made or ready. The Social preview is quicker too: the site's own videos, sound and pictures are read
+straight from Ghost rather than through Cloudflare, a new video is read once rather than on every reload, and a
+draft waits at most 5 seconds for it. A slow draw says why in the bridge's log.
+
+**Your site:** the usual update, nothing else to do. To change how often it checks, set `VIDEO_PREP_MINUTES` in
+`site.env`. The copies wait in the bridge's `data/videos/` and go once shared, or 7 days after nothing needs them.
+
+**Restarts:** the bridge, for a few seconds.
+
+### A cover for each network, extra notifications, the Story caption where Instagram puts it
+
+On the Social preview, the Reel and the TikTok each have their own cover now (a cover picked before stays on both),
+a picture you upload is offered on both cards and stays there to pick again, and a pick shows at once instead of
+reloading the page. A new Extra notifications list sends whoever posts anything else to copy, such as a YouTube first
+comment, each as its own notification with a Copy button. The Story caption is drawn where Instagram's Add a caption
+puts it, and the reminder says to paste it there.
+
+**Your site:** the usual update, nothing else to do.
+
+**Restarts:** the bridge, for a few seconds.
+
+### What the site is busy with, and its history
+
+The Social preview and the list of posts shared have a small box in the corner showing what the bridge is doing
+right now (a post being shared, a video being read or made to fit, a preview being drawn, each save), with failures
+kept until closed. A History button opens what it did over the last 30 days. The list of posts shared is now called
+the Social queue, since it shows drafts and scheduled posts too.
+
+**Your site:** the usual update, nothing else to do.
+
+**Restarts:** the bridge, for a few seconds.
+
+### The staff buttons stacked
+
+A draft's preview opened inside Ghost Admin's View site has both the Social preview and the Social queue buttons,
+which sat on top of each other. They now stack in one box in the corner, Social queue underneath.
+
+**Your site:** build and upload the theme again (`kit/theme-zip.sh`).
+
+**Restarts:** nothing.
+
 ## 1.7.0
 
 **All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
