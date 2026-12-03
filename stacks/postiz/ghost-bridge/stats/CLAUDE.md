@@ -77,7 +77,7 @@ after a real link and before `guessPage`. Stories already kept get matched by th
     else changes for them.
   - TikTok Promote has no API (TikTok's Marketing API reports only Ads Manager campaigns), so she types each in on
     `/ghost/social-preview/boosts/` (`serveBoosts`, after `serveDraftPreview`'s staff sign-in check, so no new route
-    anywhere; `ADS_TYPED` [true], false = 404; linked from the Shared posts page): a plain form (POST urlencoded, same
+    anywhere; `ADS_TYPED` [true], false = 404; linked from the Social queue page): a plain form (POST urlencoded, same
     origin as Ghost's, 16 KB) per Promote: video (tiktok.json's, picked by its cover: TikTok's `cover_image_url`, kept as
     the posts' `cover`, signed so it lapses in days; ▶ when it won't load), start (today by default), end, `running`
     (the "Still running" box: end = ''; unticked with no end = not saved), spent, budget, views, likes, follows,

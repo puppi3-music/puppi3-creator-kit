@@ -448,7 +448,7 @@ function boostsHtml({ entries, videos, doc, edit, note, currency, today }) {
     <div class="meta">TikTok has no way to read a Promote's numbers, so copy them here from Promote's dashboard: in the app (the video's ··· → Promote → its results) or
     <a href="https://www.tiktok.com/promote/web/main" target="_blank" rel="noopener">on the web</a> (its Order history).
     Instagram's boosts come by themselves; their own numbers are in <a href="https://adsmanager.facebook.com/" target="_blank" rel="noopener">Meta's Ads Manager</a>.
-    They show on the Platforms dashboard's Boosts row and the video's Post page. <a href="${DRAFT_BASE}/">Shared posts</a></div>
+    They show on the Platforms dashboard's Boosts row and the video's Post page. <a href="${DRAFT_BASE}/">Social queue</a></div>
     ${shown}${errors}${meta}
     ${editing ? formPart + table : table + formPart}${BOOSTS_JS}`);
 }

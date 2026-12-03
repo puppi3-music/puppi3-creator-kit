@@ -15,4 +15,6 @@ Object.assign(process.env, {
   // set so config.mjs doesn't warn that they aren't
   POSTIZ_API_KEY: 'test',
   GHOST_WEBHOOK_SECRET: 'test',
+  // no video made ahead in the background (its ffmpeg would fetch the tests' made-up addresses): video.test turns it on
+  VIDEO_PREP_MINUTES: '0',
 });

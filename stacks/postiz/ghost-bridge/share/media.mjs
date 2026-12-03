@@ -6,17 +6,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdtempSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { STATE_FILE, PREVIEW_DIR, DRAFT_BASE, CLIP_SECONDS, CLIP_DEFAULT_START, previewStore, log,
-  isDry } from '../config.mjs';
-import { uploadFile } from '../services.mjs';
-import { findAudio, findAudioThumb, clipFromTags } from './content.mjs';
+import crypto from 'node:crypto';
+import { STATE_FILE, PREVIEW_DIR, DRAFT_BASE, CLIP_SECONDS, CLIP_DEFAULT_START, SKIP_TAG, SHARE_VIDEO, VIDEO_PREP_MINUTES, DRAFT_PREVIEWS, previewStore, log,
+  isDry, GHOST_API_URL } from '../config.mjs';
+import { uploadFile, ghostAdmin, ghostSiteOrigin } from '../services.mjs';
+import { busy } from '../activity.mjs';
+import { findAudio, findAudioThumb, clipFromTags, findVideo } from './content.mjs';
 
 // A photo Postiz won't take as it is (it refused its address, e.g. an extension like .HEIC, or it can't
 // post the type, e.g. AVIF): made a JPEG here and uploaded. Previews just say it would be.
 export async function uploadAsJpeg(src, ctx, i) {
   if (isDry()) { log(`  image ${i + 1} would be made a JPEG for Postiz`); return { id: 'dry-run', path: src, src }; }
   const file = path.join(ctx.dir(), `upload-${i + 1}.jpg`);
-  await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-frames:v', '1', '-q:v', '2', file], 60_000);
+  const from = await readFrom(src);
+  await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...from.input, '-i', from.src, '-frames:v', '1', '-q:v', '2', file], 60_000);
   const up = await uploadFile(file, `photo-${i + 1}.jpg`, 'image/jpeg');
   log(`  image ${i + 1}: made a JPEG (${pathOf(src).split('/').pop()}) -> ${up.path}`);
   return { ...up, src };
@@ -41,7 +44,8 @@ function run(cmd, args, timeoutMs) {
 
 async function audioDuration(url) {
   try {
-    const out = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', url], 60_000);
+    const { src, input } = await readFrom(url);
+    const out = await run('ffprobe', ['-v', 'error', ...input, '-show_entries', 'format=duration', '-of', 'csv=p=0', src], 60_000);
     const d = parseFloat(out);
     return Number.isFinite(d) ? d : null;
   } catch { return null; }
@@ -49,7 +53,8 @@ async function audioDuration(url) {
 
 // The artwork as a local file (looping a remote image makes ffmpeg re-fetch it every frame)
 async function downloadArtwork(imageUrl, dir) {
-  const res = await fetch(imageUrl, { signal: AbortSignal.timeout(60_000) });
+  const { src, input } = await readFrom(imageUrl);
+  const res = await fetch(src, { headers: input.length ? { 'X-Forwarded-Proto': 'https' } : {}, signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`artwork download failed: ${res.status}`);
   const file = path.join(dir, 'art' + (path.extname(new URL(imageUrl).pathname) || '.img'));
   await fs.writeFile(file, Buffer.from(await res.arrayBuffer()));
@@ -60,8 +65,9 @@ async function downloadArtwork(imageUrl, dir) {
 // for browsers and for ffmpeg's crop). A JPEG's EXIF orientation shows up on its frame, not its stream.
 async function imageSize(url) {
   try {
-    const out = JSON.parse(await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1',
-      '-show_entries', 'frame=width,height:frame_side_data=rotation', '-of', 'json', url], 60_000)).frames?.[0];
+    const { src, input } = await readFrom(url);
+    const out = JSON.parse(await run('ffprobe', ['-v', 'error', ...input, '-select_streams', 'v:0', '-read_intervals', '%+#1',
+      '-show_entries', 'frame=width,height:frame_side_data=rotation', '-of', 'json', src], 60_000)).frames?.[0];
     if (!out?.width) return null;
     const turned = Math.abs(out.side_data_list?.find((d) => 'rotation' in d)?.rotation || 0) % 180 === 90;
     return turned ? { w: out.height, h: out.width } : { w: out.width, h: out.height };
@@ -116,8 +122,9 @@ export async function fitImages(list, rules, ctx, { shape = null, frames = {} } 
     if (!ctx.made.has(key)) {
       ctx.made.set(key, (async () => {
         const file = path.join(ctx.dir(), `photo-${ctx.made.size}.jpg`);
+        const from = await readFrom(m.src);
         const vf = [crop && `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}`, scale && `scale=${scale.w}:${scale.h}`].filter(Boolean);
-        await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', m.src, ...(vf.length ? ['-vf', vf.join(',')] : []),
+        await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...from.input, '-i', from.src, ...(vf.length ? ['-vf', vf.join(',')] : []),
           '-frames:v', '1', '-q:v', '2', file], 60_000);
         return uploadFile(file, `${rules.name}-${i + 1}.jpg`, 'image/jpeg');
       })());
@@ -179,12 +186,12 @@ export function videoFixes(info) {
 
 // The ffmpeg arguments that make the fixed copy: only what breaks a rule is re-encoded (1080p-ish H.264 at CRF 20,
 // AAC 256k), the rest copied; the picture fitted inside maxSide x maxSide after the camera's rotation
-export function videoArgs(src, fix, file) {
+export function videoArgs(src, fix, file, input = []) {
   const R = VIDEO_RULES;
   const vf = [Math.max(fix.v.width, fix.v.height) > R.maxSide
     && `scale=${R.maxSide}:${R.maxSide}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
     fps(fix.v.r_frame_rate) > R.maxFps + 0.5 && `fps=${R.maxFps}`].filter(Boolean);
-  return ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-map', `0:${fix.v.index}`,
+  return ['-hide_banner', '-loglevel', 'error', '-y', ...input, '-i', src, '-map', `0:${fix.v.index}`,
     ...(fix.a ? ['-map', `0:${fix.a.index}`] : []),
     ...(fix.video.length ? [...(vf.length ? ['-vf', vf.join(',')] : []), '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
       '-pix_fmt', 'yuv420p'] : ['-c:v', 'copy']),
@@ -192,43 +199,217 @@ export function videoArgs(src, fix, file) {
     '-map_metadata', '-1', '-movflags', '+faststart', file];
 }
 
+// A file on the site itself (a video, the audio card's audio, a photo, artwork) is read from Ghost directly
+// (GHOST_API_URL, over the stack's own network), not at its public address: through the CDN, a video it hadn't cached came only once the CDN had fetched the whole file from the
+// site (user saw a draft's Social preview wait out ffprobe's 2 minutes, again on each load, 2026-12-03). The answer:
+// the address to read and ffmpeg's input options for it (X-Forwarded-Proto, so Ghost doesn't redirect to https).
+async function readFrom(url) {
+  try {
+    const u = new URL(url);
+    if (GHOST_API_URL && u.pathname.startsWith('/content/') && u.origin === await ghostSiteOrigin()) {
+      return { src: `${GHOST_API_URL}${u.pathname}${u.search}`, input: ['-headers', 'X-Forwarded-Proto: https\r\n'] };
+    }
+  } catch { /* not an address, or Ghost's site address unknown: as it is */ }
+  return { src: url, input: [] };
+}
+
 // ffprobe's view of a video; tests swap probe for a made-up answer (their videos aren't real)
 export const videoTools = {
-  probe: async (url) => JSON.parse(await run('ffprobe', ['-v', 'error', '-show_entries',
-    'stream=index,codec_type,codec_name,width,height,r_frame_rate,pix_fmt,sample_rate:stream_disposition=attached_pic',
-    '-of', 'json', url], 2 * 60_000)),
+  probe: async (url) => {
+    const { src, input } = await readFrom(url);
+    return JSON.parse(await run('ffprobe', ['-v', 'error', ...input, '-show_entries',
+      'stream=index,codec_type,codec_name,width,height,r_frame_rate,pix_fmt,sample_rate:stream_disposition=attached_pic',
+      '-of', 'json', src], 2 * 60_000));
+  },
+  probeWaitMs: 5000, // how long a draft's Social preview waits for a video's first read before drawing without it ('checking')
 };
 
-// The video every network gets: Ghost's own when it fits VIDEO_RULES (null: upload it as it is), else a copy made
-// here and uploaded ({ id, path, src, fixed: what was changed }). The draft Social preview only says what would be
-// changed (path stays Ghost's video: no minutes of ffmpeg on every look); a DRY_RUN preview makes it, to play.
-export async function fitVideo(url, slug = 'video') {
+// Videos made ahead (user asked: the copy made while the post is a draft, not when it's shared, 2026-12-03): a draft's
+// or scheduled post's video that breaks a rule is made to fit in the background, one at a time (startVideoPrep's
+// check of Ghost's drafts and scheduled posts every VIDEO_PREP_MINUTES, or its Social preview being opened), into
+// data/videos/ (<key>.mp4 + <key>.json), keyed by the video's address (Ghost gives every upload its own). The share
+// uploads that copy instead of making it again (waiting for one still being made), then removes it; a copy no share
+// used goes VIDEO_KEEP_DAYS after the last check that still wanted it.
+export const VIDEO_DIR = path.join(path.dirname(STATE_FILE), 'videos');
+const VIDEO_KEEP_DAYS = 7;
+const videoKey = (url) => crypto.createHash('sha256').update(pathOf(url)).digest('hex').slice(0, 32);
+const fitting = new Set(); // addresses the background check found fit as they are, so it reads each once
+const making = new Map(); // key -> promise of the made copy's file (null: it failed)
+const failed = new Set(); // keys whose copy failed: made at share time instead (tried again after a restart)
+let videoQueue = Promise.resolve(); // one ffmpeg at a time
+
+const fixedText = (fix) => [...fix.video, ...fix.audio, fix.extra.length && `${fix.extra.length} extra track${fix.extra.length > 1 ? 's' : ''}`]
+  .filter(Boolean).join(', ') + ' -> ' + ([fix.video.length && 'H.264 at most 1920', fix.audio.length && 'AAC'].filter(Boolean).join(', ')
+  || 'one video and one audio track');
+
+// The copy made ahead, when it's there: its file
+async function madeCopy(key) {
+  const file = path.join(VIDEO_DIR, `${key}.mp4`);
+  try { await fs.access(path.join(VIDEO_DIR, `${key}.json`)); await fs.access(file); return file; } catch { return null; }
+}
+
+// Make the copy into data/videos/ (queued behind any other): its file, or null when ffmpeg failed. While ffmpeg runs
+// it shows in the pages' corner popover (activity.mjs), named by the post's title when it's known.
+function makeCopy(url, fix, key, { title, uuid } = {}) {
+  if (making.has(key)) return making.get(key);
+  const job = videoQueue.then(async () => {
+    const done = await madeCopy(key);
+    if (done) return done;
+    await fs.mkdir(VIDEO_DIR, { recursive: true });
+    const part = path.join(VIDEO_DIR, `${key}.part.mp4`);
+    const t0 = Date.now();
+    const what = title ? `the video of "${title}"` : `a video (${url.split('/').pop()})`;
+    const finish = busy('video', `Making ${what} fit every network`, { uuid });
+    try {
+      const { src, input } = await readFrom(url);
+      await run('ffmpeg', videoArgs(src, fix, part, input), 30 * 60_000);
+      const file = path.join(VIDEO_DIR, `${key}.mp4`);
+      await fs.rename(part, file);
+      const size = (await fs.stat(file)).size;
+      await fs.writeFile(path.join(VIDEO_DIR, `${key}.json`), JSON.stringify({ url, fixed: fixedText(fix), size, at: new Date().toISOString() }));
+      log(`video made to fit every network in ${((Date.now() - t0) / 1000).toFixed(0)}s (${url.split('/').pop()}: ${fixedText(fix)}; ${(size / 1048576).toFixed(1)} MB)`);
+      finish({ text: `Made ${what} fit every network` });
+      return file;
+    } catch (e) {
+      await fs.rm(part, { force: true });
+      failed.add(key);
+      finish({ ok: false, text: `Couldn't make ${what} fit ahead (it's made when shared)`, note: e.message });
+      log(`WARNING: couldn't make ${url.split('/').pop()} fit every network ahead (${e.message.slice(0, 200)}); it's tried again when it's shared`);
+      return null;
+    } finally { making.delete(key); }
+  });
+  making.set(key, job);
+  videoQueue = job.catch(() => {});
+  return job;
+}
+
+// Start making a video's copy in the background (fix: what videoFixes said needs changing): 'ready', 'making' or 'failed'
+async function startCopy(url, fix, about) {
+  const key = videoKey(url);
+  if (await madeCopy(key)) {
+    // still wanted (a draft or scheduled post has it), so not one cleanVideos removes
+    const now = new Date();
+    for (const f of [`${key}.mp4`, `${key}.json`]) await fs.utimes(path.join(VIDEO_DIR, f), now, now).catch(() => {});
+    return 'ready';
+  }
+  if (making.has(key)) return 'making';
+  if (failed.has(key)) return 'failed';
+  makeCopy(url, fix, key, about);
+  return 'making';
+}
+
+// The background check of one video: 'fits', or startCopy's answer (about: { title, uuid } of its post, for the popover)
+export async function prepareVideo(url, about) {
+  if (fitting.has(url)) return 'fits';
+  const fix = videoFixes(await probeOnce(url, about));
+  if (!fix) {
+    fitting.add(url);
+    if (fitting.size > 500) fitting.delete(fitting.values().next().value);
+    return 'fits';
+  }
+  return startCopy(url, fix, about);
+}
+
+// ffprobe's view, read once per video (Ghost gives every upload its own address, so it doesn't change): a Social
+// preview re-rendered for each pick didn't wait for it again. (Kept per probe, so a test's own made-up answer counts.)
+// One read at a time per video: a load while it's being read shares it. It shows in the pages' corner popover (about:
+// { title, uuid } of its post), and once done ("Read …": a Social preview that said it's being read can be reloaded).
+const probed = new Map(); // url -> { probe, info }
+const probing = new Map(); // url -> the read under way
+function probeOnce(url, about = {}) {
+  const hit = probed.get(url);
+  if (hit?.probe === videoTools.probe) return Promise.resolve(hit.info);
+  if (probing.has(url)) return probing.get(url);
+  const probe = videoTools.probe;
+  const what = about.title ? `the video of "${about.title}"` : `a video (${String(url).split('/').pop()})`;
+  const finish = busy('video', `Reading ${what} (ffprobe)`, { uuid: about.uuid });
+  const job = probe(url).then((info) => {
+    finish({ text: `Read ${what}` });
+    probed.delete(url);
+    probed.set(url, { probe, info });
+    if (probed.size > 200) probed.delete(probed.keys().next().value);
+    return info;
+  }, (e) => { finish({ ok: false, text: `Couldn't read ${what}`, note: e.message }); throw e; })
+    .finally(() => probing.delete(url));
+  probing.set(url, job);
+  return job;
+}
+const CHECKING = Symbol('checking');
+
+// The video every network gets: Ghost's own when it fits VIDEO_RULES (null: upload it as it is), else the copy made
+// ahead (or made now) and uploaded ({ id, path, src, fixed: what was changed }). The draft Social preview only starts
+// the copy in the background and says how it's doing (`state`); a DRY_RUN preview uploads it, to play.
+export async function fitVideo(url, slug = 'video', about = {}) {
+  const store = previewStore.getStore();
+  const draft = store?.draft && { title: store.post?.title, uuid: store.post?.uuid };
   let info;
-  try { info = await videoTools.probe(url); } catch (e) {
+  try {
+    // a draft's preview doesn't wait long for it: the page says it's being checked (and isn't cached) until it's read
+    const read = probeOnce(url, draft || about);
+    info = draft ? await Promise.race([read, new Promise((ok) => setTimeout(ok, videoTools.probeWaitMs, CHECKING).unref())]) : await read;
+  } catch (e) {
     log(`  couldn't read the video (${e.message.slice(0, 160)}), so it goes as it is`);
     return null;
   }
+  if (info === CHECKING) {
+    log('  video still being read (ffprobe): whether it needs making to fit shows once it is');
+    return { id: 'dry-run', path: url, src: url, state: 'checking' };
+  }
   const fix = videoFixes(info);
   if (!fix) return null;
-  const fixed = [...fix.video, ...fix.audio, fix.extra.length && `${fix.extra.length} extra track${fix.extra.length > 1 ? 's' : ''}`]
-    .filter(Boolean).join(', ');
-  const to = [fix.video.length && 'H.264 at most 1920', fix.audio.length && 'AAC'].filter(Boolean).join(', ') || 'one video and one audio track';
-  if (previewStore.getStore()?.draft) {
-    log(`  video would be made to fit every network (${fixed} -> ${to})`);
-    return { id: 'dry-run', path: url, src: url, fixed: `${fixed} -> ${to}` };
+  const fixed = fixedText(fix);
+  const key = videoKey(url);
+  if (draft) {
+    // made ahead, in the background (VIDEO_PREP_MINUTES=0: only when it's shared, so the preview just says so)
+    const state = VIDEO_PREP_MINUTES > 0 ? await startCopy(url, fix, draft) : undefined;
+    log(`  video ${state === 'ready' ? 'made' : state === 'making' ? 'being made' : 'would be made'} to fit every network (${fixed})`);
+    return { id: 'dry-run', path: url, src: url, fixed, ...(state && { state }) };
   }
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'video-'));
-  try {
-    const file = path.join(dir, 'video.mp4');
-    const t0 = Date.now();
-    await run('ffmpeg', videoArgs(url, fix, file), 30 * 60_000);
-    const size = (await fs.stat(file)).size;
-    log(`  video made to fit every network in ${((Date.now() - t0) / 1000).toFixed(0)}s (${fixed} -> ${to}; ${(size / 1048576).toFixed(1)} MB)`);
-    const name = `${String(slug).replace(/[^a-z0-9-]/gi, '').slice(0, 60) || 'video'}.mp4`;
-    return { ...(await uploadFile(file, name, 'video/mp4')), src: url, fixed: `${fixed} -> ${to}` };
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
+  const ahead = !!(making.has(key) || await madeCopy(key));
+  if (ahead) log(`  video ${making.has(key) ? 'still being made: waiting for it' : 'made ahead'} (${fixed})`);
+  failed.delete(key);
+  const file = await makeCopy(url, fix, key, about);
+  if (!file) throw new Error('ffmpeg failed');
+  const name = `${String(slug).replace(/[^a-z0-9-]/gi, '').slice(0, 60) || 'video'}.mp4`;
+  const up = await uploadFile(file, name, 'video/mp4');
+  if (!isDry()) await removeCopy(key);
+  return { ...up, src: url, fixed };
+}
+
+async function removeCopy(key) {
+  for (const f of [`${key}.mp4`, `${key}.json`]) await fs.rm(path.join(VIDEO_DIR, f), { force: true });
+}
+
+// Copies no share used after VIDEO_KEEP_DAYS, and half-made ones left by a restart
+export async function cleanVideos(now = Date.now()) {
+  let names;
+  try { names = await fs.readdir(VIDEO_DIR); } catch { return; }
+  for (const n of names) {
+    const key = n.split('.')[0];
+    if (making.has(key)) continue;
+    const st = await fs.stat(path.join(VIDEO_DIR, n)).catch(() => null);
+    if (n.includes('.part.') || (st && now - st.mtimeMs > VIDEO_KEEP_DAYS * 86_400_000)) await fs.rm(path.join(VIDEO_DIR, n), { force: true });
   }
+}
+
+// The background check: every draft and scheduled post's video (but #nosocial ones) made to fit ahead
+export async function prepareVideos(list) {
+  const posts = list || (await ghostAdmin(`/posts/?${new URLSearchParams({ filter: 'status:[draft,scheduled]', order: 'updated_at desc',
+    formats: 'html', include: 'tags', limit: '30' })}`)).posts || [];
+  for (const p of posts) {
+    if ((p.tags || []).some((t) => (t.name || '').toLowerCase() === SKIP_TAG)) continue;
+    const url = findVideo(p.html, p.url || 'https://localhost/');
+    if (!url) continue;
+    try { await prepareVideo(url, { title: p.title, uuid: p.uuid }); } catch (e) { log(`WARNING: couldn't read the video of "${p.title}" (${e.message.slice(0, 160)})`); }
+  }
+}
+
+export function startVideoPrep() {
+  if (!SHARE_VIDEO || !DRAFT_PREVIEWS || !(VIDEO_PREP_MINUTES > 0)) return; // reading drafts needs the Admin API key
+  const tick = () => cleanVideos().then(() => prepareVideos())
+    .catch((e) => log(`WARNING: making videos ahead: ${e.message.slice(0, 200)}`));
+  setTimeout(tick, 30_000).unref();
+  setInterval(tick, VIDEO_PREP_MINUTES * 60_000).unref();
 }
 
 // Render a 1080x1920 MP4 in dir: blurred artwork background, artwork in the middle, live waveform below.
@@ -253,10 +434,11 @@ async function renderAudiogram({ audioUrl, imgFile, dir, start, length }) {
     '[awave]showwaves=s=960x200:mode=cline:scale=sqrt:rate=30:colors=white@0.95,format=rgba[wave]',
     '[0:v][wave]overlay=(W-w)/2:H-h-300:format=auto,format=yuv420p[v]',
   ].join(';');
+  const audio = await readFrom(audioUrl);
   const args = [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-loop', '1', '-framerate', '30', '-i', baseFile,
-    '-ss', String(start), '-t', String(length), '-i', audioUrl,
+    '-ss', String(start), '-t', String(length), ...audio.input, '-i', audio.src,
     '-filter_complex', filter,
     '-map', '[v]', '-map', '[aout]',
     '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage', '-crf', '23', '-r', '30', '-pix_fmt', 'yuv420p',

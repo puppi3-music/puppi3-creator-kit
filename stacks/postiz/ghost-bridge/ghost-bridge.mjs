@@ -50,7 +50,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { SECRET, WEBHOOK_MAX_BYTES, PREVIEWS, previewStore, log, env, HOOK_PATH, POSTIZ_API, POSTIZ_KEY, CHANNELS,
   MUSIC_MODE, SHARE_VIDEO, AUDIOGRAM, NTFY_URL, NTFY_TOPIC, DRY_RUN, DRY_RUN_NTFY, TIKTOK_METHOD, TIKTOK_PRIVACY,
-  PREVIEW_URL, DRAFT_PREVIEWS, PHOTOS_BASE, STATE_FILE, PORT, PETS, METRIC_PREFIX } from './config.mjs';
+  PREVIEW_URL, DRAFT_PREVIEWS, PHOTOS_BASE, STATE_FILE, PORT, PETS, METRIC_PREFIX, loadState } from './config.mjs';
+import { busy, keepActivity } from './activity.mjs';
 import { handlePost, upNextDoc } from './share/share.mjs';
 import { writePreview, servePreview, serveDraftPreview, cleanDraftMedia, sendJson,
   servePhotos } from './pages/preview-routes.mjs';
@@ -58,6 +59,7 @@ import { postiz, startPostizAlerts, ghostAdmin, ghostMembers, ghostPublished, ch
 import { startTakeOffNotices, startLaterNotices } from './share/ntfy.mjs';
 import { startSeasonalPfp } from './share/pfp.mjs';
 import { startWeeklySummary } from './share/weekly.mjs';
+import { startVideoPrep } from './share/media.mjs';
 import { pets, countPets, savePets, startPets } from './stats/live.mjs';
 import { IG_STATS, IG_STATS_FILE, startInstagramStats } from './stats/instagram.mjs';
 import { YT_STATS, YT_STATS_FILE, startYouTubeStats } from './stats/youtube.mjs';
@@ -84,12 +86,24 @@ function verifySignature(raw, header) {
 
 // Posts being shared right now: a second "published" webhook for one (unpublished and published again
 // within the minutes an upload takes) would pass the posted.json check and post it twice.
-// The Shared posts page's "Share again now" goes through here too (opts.again), so the two can't overlap.
+// The Social queue page's "Share again now" goes through here too (opts.again), so the two can't overlap.
+// Each share shows in the pages' corner popover (activity.mjs) while it runs, then with the networks that failed.
 export const sharing = new Set();
 async function handleWebhookPost(post, opts = {}) {
   if (sharing.has(post.id)) return log(`skip "${post.title}": it's still being shared from the last webhook`);
   sharing.add(post.id);
-  try { await shareOrPreview(post, opts); } finally { sharing.delete(post.id); }
+  const title = `"${post.title || 'a post'}"`;
+  const finish = busy('share', `${opts.again ? 'Sharing again' : 'Sharing'} ${title}${DRY_RUN ? ' (dry run)' : ''}`, { uuid: post.uuid });
+  try {
+    await shareOrPreview(post, opts);
+    const results = Object.entries((await loadState().catch(() => ({})))[post.id]?.results || {});
+    const failed = results.filter(([, r]) => r === 'error').map(([label]) => label);
+    finish(failed.length ? { ok: false, text: `Shared ${title}, but some failed`, note: `failed on: ${failed.join(', ')}` }
+      : { text: `${DRY_RUN ? 'Dry run of' : 'Shared'} ${title}` });
+  } catch (e) {
+    finish({ ok: false, text: `Couldn't share ${title}`, note: e.message });
+    throw e;
+  } finally { sharing.delete(post.id); finish(); }
 }
 async function shareOrPreview(post, opts) {
   if (!PREVIEWS) return handlePost(post, opts);
@@ -142,6 +156,8 @@ startTakeOffNotices();
 startLaterNotices();
 startSeasonalPfp();
 startWeeklySummary();
+startVideoPrep();
+keepActivity(path.join(path.dirname(STATE_FILE), 'activity.json')); // the popover's history, kept past a restart
 const stats = startStats({ env, dataDir: path.dirname(STATE_FILE), log, postiz: POSTIZ_KEY ? postiz : null, pgQuery, PG,
   ghostPosts: DRAFT_PREVIEWS ? ghostPublished : null, ghostAdmin: DRAFT_PREVIEWS ? ghostAdmin : null,
   ghostMembers: DRAFT_PREVIEWS ? ghostMembers : null });

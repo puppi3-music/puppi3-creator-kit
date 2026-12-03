@@ -8,9 +8,9 @@ import { CHANNELS, SKIP_TAG, BIG_DROP_TAG, BIG_DROP_AUTO_STORY, MUSIC_MODE, AUTO
   IMAGE_LIMITS, previewStore, log, isDry, loadState, recordShared, loadCustom, channelKey, DRAFT_BASE, DRAFT_PREVIEWS,
   GHOST_API_URL, SITE_TIMEZONE } from '../config.mjs';
 import { postiz, postizChannels, uploadMedia, ghostToken, ghostSiteOrigin } from '../services.mjs';
-import { notify, notifyBigDrop, notifyManual, notifyCover, notifyHook, moveLater, STORY_GAP_MS } from './ntfy.mjs';
+import { notify, notifyBigDrop, notifyManual, notifyCover, notifyHook, notifyExtras, moveLater, STORY_GAP_MS, ntfySends } from './ntfy.mjs';
 import { bodyText, findVideo, findAudio, findGalleryImages, postLinks, findListenLink, chosenListen, splitHashtags,
-  channelText, buildLines, buildContent, campaignOf, stickerLink, tagLink, findCoverImages, hookOf } from './content.mjs';
+  channelText, buildLines, buildContent, campaignOf, stickerLink, tagLink, findCoverImages, hookOf, coverOf } from './content.mjs';
 import { uploadAsJpeg, fitImages, fitContext, fitVideo, makeAudiogram, POSTABLE, IMAGE_RULES, pathOf } from './media.mjs';
 
 function settingsFor(identifier, { story = false } = {}) {
@@ -81,11 +81,13 @@ export function upNextNotes({ channels, routing, campaign, custom }) {
   for (const [net, name] of [['instagram', 'Instagram'], ['tiktok', 'TikTok']]) {
     if (hookOf(custom, net)) notes.push(`${name} on-screen hook: "${hookOf(custom, net)}"`);
   }
+  const extras = (custom.extras || []).filter((x) => x?.text);
+  if (extras.length) notes.push(`Extra notifications: ${extras.map((x) => x.label || 'Note').join(', ')}`);
   return notes.map((n) => `• ${n}`).join('\n');
 }
 
 // ---------- main handler ----------
-// again: shared even though posted.json has it (the Shared posts page's "Share again now"); the new entry keeps
+// again: shared even though posted.json has it (the Social queue page's "Share again now"); the new entry keeps
 // the earlier shares in `earlier`. only: just these, by the Social preview's card labels (a channel's identifier for its
 // feed post, `<identifier>:story` for its Story, the #bigdrop one by hand included); the others' results are kept as they were
 export async function handlePost(post, { again = false, only = null } = {}) {
@@ -197,7 +199,7 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     log(`  found video: ${videoUrl}`);
     // a video a network can't take (4K, FLAC audio, a camera's data track...) goes as a copy made to fit them all
     let fitted = null;
-    try { fitted = await fitVideo(videoUrl, post.slug); }
+    try { fitted = await fitVideo(videoUrl, post.slug, { title: post.title, uuid: post.uuid }); }
     catch (e) { log(`  WARNING: couldn't make the video fit every network (${e.message}), so it goes as it is`); }
     if (fitted) { media = fitted; kind = 'video'; }
     else {
@@ -205,14 +207,16 @@ export async function handlePost(post, { again = false, only = null } = {}) {
       catch (e) { log(`  WARNING: video upload failed: ${e.message}`); }
     }
   }
-  // the Reel/TikTok cover picked on the Social preview (custom.cover): the video goes as it is (neither API takes a
-  // cover image through Postiz), and notifyCover sends the picture to set in the app
-  const cover = media && custom.cover ? custom.cover : '';
+  // the Reel's and the TikTok's covers picked on the Social preview (coverOf: each its own): the video goes as it is
+  // (neither API takes a cover image through Postiz), and notifyCover sends the picture to set in the app
+  const covers = media ? { instagram: coverOf(custom, 'instagram'), tiktok: coverOf(custom, 'tiktok') } : { instagram: '', tiktok: '' };
   if (previewStore.getStore()) {
-    // (a cover you uploaded isn't one of the post's images: it joins them, so it shows as picked)
-    const options = findCoverImages(post.html, url, post.feature_image);
-    if (custom.cover && !options.includes(custom.cover)) options.push(custom.cover);
-    previewStore.getStore().coverPick = { video: !!media, chosen: custom.cover || '', options };
+    // the pictures you uploaded for it join the post's images (custom.coverUploads: they stay to pick again, on either
+    // card), and a picked one that's neither (an older upload) too, so it shows as picked
+    const uploads = custom.coverUploads || [];
+    const options = [...new Set([...findCoverImages(post.html, url, post.feature_image), ...uploads,
+      ...[coverOf(custom, 'instagram'), coverOf(custom, 'tiktok')].filter(Boolean)])];
+    previewStore.getStore().coverPick = { video: !!media, chosen: { instagram: coverOf(custom, 'instagram'), tiktok: coverOf(custom, 'tiktok') }, options, uploads };
   }
   if (!media && AUDIOGRAM && findAudio(post.html, url)) {
     try {
@@ -275,17 +279,17 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     if (TIKTOK_IDS.includes(idf)) return tiktokImages;
     return images.slice(0, story ? 1 : IMAGE_LIMITS[idf] ?? 4);
   };
-  const coverFor = (idf, story) => !!cover && !story && (INSTAGRAM_IDS.includes(idf) || TIKTOK_IDS.includes(idf));
+  const coverFor = (idf, story) => (story ? '' : INSTAGRAM_IDS.includes(idf) ? covers.instagram : TIKTOK_IDS.includes(idf) ? covers.tiktok : '');
   const mediaFor = (idf, story) => (kind === 'image' ? imagesFor(idf, story) : media ? [media] : []);
 
   // Instagram/TikTok: auto-post only with sound, unless a tag says otherwise
   const { auto: musicAuto, why } = musicRouting(tags, kind, audiogram);
   const pv = previewStore.getStore();
-  if (pv) Object.assign(pv, { media: media && { kind, url: media.path, audiogram, count: images.length || 1, ...(media.fixed && { fixed: media.fixed }) }, bigDrop, asStory });
+  if (pv) Object.assign(pv, { media: media && { kind, url: media.path, audiogram, count: images.length || 1, ...((media.fixed || media.state) && { fixed: media.fixed, fitState: media.state }) }, bigDrop, asStory });
   const addPreview = (integ, label, status, extra = {}) => pv?.entries.push({
     label, idf: integ.identifier, name: integ.name, picture: integ.picture,
     handle: integ.profile || integ.display || '', status,
-    media: status === 'skip' ? [] : mediaFor(integ.identifier, label.endsWith(':story')).map((m) => ({ kind, url: m.path, src: m.src, ...(coverFor(integ.identifier, label.endsWith(':story')) && { cover }) })),
+    media: status === 'skip' ? [] : mediaFor(integ.identifier, label.endsWith(':story')).map((m) => ({ kind, url: m.path, src: m.src, ...(coverFor(integ.identifier, label.endsWith(':story')) && { cover: coverFor(integ.identifier, label.endsWith(':story')) }) })),
     ...extra,
   });
   const captionFor = (idf, story) => (story ? storyCaption : buildLines(idf, say(idf)).join('\n'));
@@ -404,8 +408,8 @@ export async function handlePost(post, { again = false, only = null } = {}) {
   // The photo is Instagram's Story version (uncropped).
   const igStoryByHand = asStory && manual.some((m) => m.platform === 'Instagram');
   const failed = Object.entries(results).filter(([, r]) => r === 'error').map(([k]) => k);
-  // more to come after a Story notification: wait STORY_GAP_MS so the Story arrives first
-  const storyGap = async (more) => { if (more && STORY_GAP_MS) await new Promise((r) => setTimeout(r, STORY_GAP_MS)); };
+  // more to come after a Story notification: wait STORY_GAP_MS so the Story arrives first (only when they really go)
+  const storyGap = async (more) => { if (more && STORY_GAP_MS && ntfySends()) await new Promise((r) => setTimeout(r, STORY_GAP_MS)); };
   // shared again with only the Story ticked: the reminder is all there is to send
   if (bigDrop && ig && !igStoryByHand && storyWanted && (manual.length || (only && !asStory) || Object.values(results).some((r) => r === 'ok' || r === 'dry-run'))) {
     if (!isDry() && !results[`${ig.identifier}:story`]) results[`${ig.identifier}:story`] = 'manual';
@@ -433,14 +437,19 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     }
   }
 
-  // the cover, last: for each Reel/TikTok that went (or waits for you), unless TikTok posted it straight away
-  // (TIKTOK_METHOD=DIRECT_POST: a posted TikTok's cover can't be changed)
-  if (cover) {
+  // the covers, last: for each Reel/TikTok that went (or waits for you), unless TikTok posted it straight away
+  // (TIKTOK_METHOD=DIRECT_POST: a posted TikTok's cover can't be changed); one notification per picture
+  {
     const went = (r) => r === 'ok' || r === 'manual' || r === 'dry-run';
     const on = integrations.filter((i) => coverFor(i.identifier, false) && went(results[i.identifier])
       && !(TIKTOK_IDS.includes(i.identifier) && results[i.identifier] !== 'manual' && TIKTOK_METHOD === 'DIRECT_POST'))
-      .map((i) => ({ platform: INSTAGRAM_IDS.includes(i.identifier) ? 'Instagram' : 'TikTok', auto: results[i.identifier] !== 'manual' }));
-    if (on.length) { await storyGap(manual.length); await notifyCover({ title, cover, on }); }
+      .map((i) => ({ platform: INSTAGRAM_IDS.includes(i.identifier) ? 'Instagram' : 'TikTok', auto: results[i.identifier] !== 'manual', cover: coverFor(i.identifier, false) }));
+    const byCover = new Map();
+    for (const o of on) byCover.set(o.cover, [...(byCover.get(o.cover) || []), o]);
+    for (const [cover, nets] of byCover) {
+      await storyGap(manual.length);
+      await notifyCover({ title, cover, on: nets, only: byCover.size > 1 ? nets[0].platform : '' });
+    }
   }
 
   // the on-screen hook: to add as text in the app, for each Instagram/TikTok feed post that went or waits for you
@@ -454,6 +463,11 @@ export async function handlePost(post, { again = false, only = null } = {}) {
       .filter((h) => h.hook);
     if (on.length) { await storyGap(manual.length); await notifyHook({ title, on }); }
   }
+
+  // the extra notifications set on the Social preview (custom.extras: a YouTube first comment...), last, on a full
+  // share (one sharing only some cards again already sent them)
+  const extras = (custom.extras || []).filter((x) => x?.text);
+  if (extras.length && !only) { await storyGap(manual.length); await notifyExtras({ title, extras }); }
 
   if (failed.length && NOTIFY_ERRORS) {
     await notify({
@@ -470,7 +484,7 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     const earlier = before ? [...(before.earlier || []), { at: before.at, results: before.results,
       ...(before.storyAt && { storyAt: before.storyAt }), ...('storyCaption' in before && { storyCaption: before.storyCaption }) }] : undefined;
     const kept = only && before ? Object.fromEntries(Object.entries(before.results || {}).filter(([label]) => !only.includes(label))) : {};
-    // a Story at its own later time (Postiz's schedule, or the reminder in later.json): the Shared posts page says it's to come.
+    // a Story at its own later time (Postiz's schedule, or the reminder in later.json): the Social queue page says it's to come.
     // Shared again without the Story: the earlier share's time stays
     const storyShared = Object.keys(results).some((label) => label.endsWith(':story'));
     const storyLater = storyShared ? (storyAt ? new Date(storyAt).toISOString() : undefined) : before?.storyAt;
@@ -485,7 +499,7 @@ export async function handlePost(post, { again = false, only = null } = {}) {
 
 // ---------- a shared post's Story, still to come, at a new time ----------
 // When a shared post's Story is still to come (ms), or 0: posted.json's storyAt, or for a share from before it was
-// noted, the time set on the Social preview when it was after the share (as the Shared posts page reads it)
+// noted, the time set on the Social preview when it was after the share (as the Social queue page reads it)
 export function storyToCome(entry, custom = {}) {
   const set = Date.parse(entry?.storyAt || '') || (Date.parse(custom.storyAt || '') > Date.parse(entry?.at || '') + 60_000
     ? Date.parse(custom.storyAt) : 0);

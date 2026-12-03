@@ -17,12 +17,13 @@ The tests are beside the folder, in `stacks/postiz/ghost-bridge-test/` (`stacks/
 | What gets shared where (`handlePost`), `musicRouting`, #bigdrop / #story / #autopost rules, `/upnext.json` | `share/share.mjs` |
 | Reading the post (`bodyText`, video, audio card, gallery, `postLinks`, `findListenLink`), #clip | `share/content.mjs` |
 | Captions (`buildLines`, `fitLines`, `withLinks`), short tagged links (`tagLink`, `SHORT_LINK_PREFIX`), `#campaign-` | `share/content.mjs` |
-| `IMAGE_RULES`, fitting photos per platform, Instagram crop / frames, `VIDEO_RULES` (a video made to fit every network), audiogram (ffmpeg) | `share/media.mjs` |
-| ntfy notifications (IG/TikTok "post in the app", #bigdrop Story, take-off notice, `NTFY_STORY_GAP`, a Story's own time: later.json) | `share/ntfy.mjs` |
+| `IMAGE_RULES`, fitting photos per platform, Instagram crop / frames, `VIDEO_RULES` (a video made to fit every network; made ahead for drafts: `startVideoPrep`, data/videos/), audiogram (ffmpeg) | `share/media.mjs` |
+| ntfy notifications (IG/TikTok "post in the app", #bigdrop Story, extra notifications to copy, take-off notice, `NTFY_STORY_GAP`, a Story's own time: later.json) | `share/ntfy.mjs` |
 | Seasonal profile pictures (ntfy reminder per season, data/pfp.json) | `share/pfp.mjs` |
 | Weekly summary on the phone (`WEEKLY_SUMMARY_AT`, `weekDoc`, data/weekly.json) | `share/weekly.mjs` |
-| Preview page HTML/CSS/JS (draws only; reads and writes nothing) | `pages/preview-render.mjs` |
-| Dry-run previews, "All N photos" pages (photos.json), draft Social preview + its saves, `staffSignedIn`, the Shared posts page + Share again now | `pages/preview-routes.mjs` |
+| Preview page HTML/CSS/JS (draws only; reads and writes nothing), the corner popover (`ACTIVITY_JS`) | `pages/preview-render.mjs` |
+| What the bridge is busy with now and its history (`busy`, `activityNow`, `keepActivity`: shares, videos read / made to fit, previews drawn, saves; data/activity.json) for the popover | `activity.mjs` |
+| Dry-run previews, "All N photos" pages (photos.json), draft Social preview + its saves, `staffSignedIn`, the Social queue page + Share again now | `pages/preview-routes.mjs` |
 | Starting collectors (`collector()`), `/account.json`, `/metrics` text, `*_STATS_MINUTES` | `stats/stats.mjs` |
 | stats.db history (`trackPosts`, `trackEarly`, `readHistory`), a count back at 0 kept at its last (`keepLastOverZero`), `NETWORKS`, `POST_KIND`, take-offs (`surgingRefs`) | `stats/history.mjs` |
 | Shared stats helpers: dates, JSON files, `archive()`, IG/Threads insights (`askLearned`), `withHistory`, `siteLinks`, Tinybird (`tbPipe`) | `stats/history.mjs` |
@@ -44,7 +45,7 @@ The tests are beside the folder, in `stacks/postiz/ghost-bridge-test/` (`stacks/
 - `stats/history.mjs` holds the helpers every stats module uses; no stats module imports `stats/stats.mjs`
   (it imports them all), so helpers never go there.
 - `share/ntfy.mjs` must not import `services.mjs` (services' Postiz alerts import ntfy).
-- `pages/preview-render.mjs`, `stats/store.mjs` and `stats/story-match.mjs` import nothing of the bridge's.
+- `activity.mjs`, `pages/preview-render.mjs`, `stats/store.mjs` and `stats/story-match.mjs` import nothing of the bridge's.
 - ESM allows the remaining cycle (ntfy -> pages/previews -> share/share -> ntfy) because none of them uses an
   import while loading; keep top-level code free of imported calls. The pre-commit load check catches a break.
 
@@ -53,12 +54,22 @@ The tests are beside the folder, in `stacks/postiz/ghost-bridge-test/` (`stacks/
 ### `ghost-bridge.mjs`
 Start-up (alerts, pets, collectors), the HTTP server and every route, Ghost's webhook, stopping on SIGTERM.
 - Exports: `receiveWebhook`, `sharing` (exported, used only here)
-- Imports: config, services, share/share, share/ntfy, share/pfp, share/weekly, pages/previews, stats/stats, stats/instagram, stats/youtube,
+- Imports: config, activity, services, share/share, share/media (`startVideoPrep`), share/ntfy, share/pfp, share/weekly, pages/previews, stats/stats, stats/instagram, stats/youtube,
   stats/soundcloud, stats/live
 - Routes: `GET /health`; `POST <HOOK_PATH>` (webhook); `GET /post.json`, `/page.json`, `/performance.json`, `/timing.json`,
   `/account.json` (handed to stats/); `GET /upnext.json`; `GET /<name>.json` (numbers files); `POST /.puppy/pets`,
   `POST /.puppy/click` (or `/.site/click`), `GET /pets.json`, `GET /metrics`; `GET <PHOTOS_BASE>/...`; `GET|POST /(ghost/)social-preview/...`;
   `GET /previews/...` (DRY_RUN previews)
+
+### `activity.mjs`
+What the bridge is doing right now and what it finished, for the corner popover on the Social queue and Social preview
+pages (`GET <DRAFT_BASE>/activity.json`, served by pages/preview-routes: the last 15 minutes, or `?history=1` a page of
+the history, `limit`/`before`): a share (ghost-bridge.mjs, with the networks that failed), a video read or made to fit
+(share/media's `probeOnce`, `makeCopy`), a Social preview being drawn (pages/preview-routes, `quiet`: not kept once
+done), each save (pages/preview-routes). The history: the newest 200 within 30 days, in data/activity.json
+(`keepActivity`, at start-up in ghost-bridge.mjs).
+- Exports: `busy`, `activityNow`, `keepActivity`
+- Imports: nothing of the bridge's
 
 ### `config.mjs`
 Every setting from the environment (UPPER_CASE exports, one per variable or derived list such as `LIMITS`,
@@ -82,19 +93,21 @@ Admin API (JWT from `GHOST_ADMIN_API_KEY`).
 
 ### `share/content.mjs`
 Reading Ghost's HTML, then each channel's caption fitted to its limits, the featured link's line (`featuredLine`), tagged links.
-- Exports: `bodyText`, `LINK_RE`, `findVideo`, `findCoverImages`, `findAudio`, `findAudioThumb`, `findGalleryImages`, `clipFromTags`, `cleanLink`, `postLinks`, `findListenLink`, `chosenListen`, `featuredLine`, `splitHashtags`, `channelText`, `buildLines`, `buildContent`, `tagLink`, `campaignOf`, `stickerLink`, `hookOf`
+- Exports: `bodyText`, `LINK_RE`, `findVideo`, `findCoverImages`, `findAudio`, `findAudioThumb`, `findGalleryImages`, `clipFromTags`, `cleanLink`, `postLinks`, `findListenLink`, `chosenListen`, `featuredLine`, `splitHashtags`, `channelText`, `buildLines`, `buildContent`, `tagLink`, `campaignOf`, `stickerLink`, `hookOf`, `coverOf`
 - Imports: config, pages/preview (`esc`)
 
 ### `share/media.mjs`
 Photos converted only where a platform needs it (`IMAGE_RULES`, `POSTABLE`), Instagram's crop at the saved framing,
-the video made to fit every network when it doesn't (`VIDEO_RULES`, `fitVideo`), the audiogram clip.
+the video made to fit every network when it doesn't (`VIDEO_RULES`, `fitVideo`; made ahead in the background for drafts
+and scheduled posts into data/videos/: `startVideoPrep`, `prepareVideo`), the audiogram clip.
 - Exports: `IMAGE_RULES`, `POSTABLE`, `fitImages`, `fitContext`, `uploadAsJpeg`, `VIDEO_RULES`, `videoFixes`, `videoArgs`, `videoTools`, `fitVideo`, `makeAudiogram`, `pathOf`
-- Imports: config, services (`uploadFile`), share/content
+- Exports: `VIDEO_DIR`, `prepareVideo`, `prepareVideos`, `cleanVideos`, `startVideoPrep`
+- Imports: config, activity (`busy`), services (`uploadFile`, `ghostAdmin`), share/content
 
 ### `share/ntfy.mjs`
 Sending to ntfy (4096-byte cut), the "finish in the app" and #bigdrop Story notifications, take-off notices, and
 notifications kept for a time (a Story's own: later.json, sent when due).
-- Exports: `notify`, `notifyManual`, `notifyBigDrop`, `notifyCover`, `notifyHook`, `fitMessage`, `STORY_GAP_MS`, `startTakeOffNotices`, `notifyAt`, `moveLater`, `sendDueLater`, `startLaterNotices`, `whenText`
+- Exports: `notify`, `notifyManual`, `notifyBigDrop`, `notifyCover`, `notifyHook`, `notifyExtras`, `fitMessage`, `STORY_GAP_MS`, `ntfySends`, `startTakeOffNotices`, `notifyAt`, `moveLater`, `sendDueLater`, `startLaterNotices`, `whenText`
 - Imports: config, pages/previews (`photoPage`), share/content (`stickerLink`), stats/history
 
 ### `share/pfp.mjs`
@@ -112,18 +125,18 @@ checks), best posts (`performanceDoc`), most-read pages (Tinybird) and live show
 - Imports: config, share/ntfy (`notify`), stats/history, stats/performance (`performanceDoc`)
 
 ### `pages/preview-render.mjs`
-Renders preview pages (each channel's mock-up, and a published post's Share again now), the Shared posts page and the photos page, each with the kit's "Source" link (`SOURCE_URL`, the AGPL's offer); rendering only.
+Renders preview pages (each channel's mock-up, and a published post's Share again now), the Social queue page and the photos page, each with the kit's "Source" link (`SOURCE_URL`, the AGPL's offer); rendering only.
 - Exports: `esc`, `escAttr`, `previewPage`, `photosPage`, `renderPreview`, `sharedPage`
 - Imports: nothing of the bridge's
 
 ### `pages/preview-routes.mjs`
 Dry-run previews written to `data/previews/` and served; photo pages (photos.json, `PHOTO_PAGE_DAYS`); the draft
 Social preview (`staffSignedIn` via Ghost's session cookie, cached per a hash of the post Ghost sends) and its saves (custom text,
-featured link, frames, the Reel/TikTok cover (picked, or uploaded to Ghost's images), the Story's sticker, time and caption, the Reel/TikTok on-screen hook).
+featured link, frames, the Reel's and the TikTok's covers (each its own: picked, or uploaded to Ghost's images and kept to pick again), the Story's sticker, time and caption, the Reel/TikTok on-screen hook, the extra notifications).
 - Exports: `writePreview`, `servePreview`, `serveFile`, `PREVIEW_SETTINGS`, `draftPage`, `photoPage`, `servePhotos`, `serveDraftPreview`, `cleanDraftMedia`, `sendJson`, `zonedTime`
-- Imports: config, services, pages/preview, share/content, share/share (`handlePost`, run fully dry; `moveStory`), stats/ads (`serveBoosts`)
-- Routes (called from ghost-bridge.mjs): `/previews/...`, `<PHOTOS_BASE>/<id>/[n]`, `/ghost/social-preview/` (Shared posts),
-  `/ghost/social-preview/<uuid>/` + `POST .../custom`, `.../listen`, `.../frame`, `.../cover`, `.../cover-upload`, `.../sticker`, `.../story-at`, `.../story-caption`, `.../hook`, `.../share`
+- Imports: config, activity, services, pages/preview, share/content, share/share (`handlePost`, run fully dry; `moveStory`), stats/ads (`serveBoosts`)
+- Routes (called from ghost-bridge.mjs): `/previews/...`, `<PHOTOS_BASE>/<id>/[n]`, `/ghost/social-preview/` (Social queue), `/ghost/social-preview/activity.json` (the popover),
+  `/ghost/social-preview/<uuid>/` + `POST .../custom`, `.../listen`, `.../frame`, `.../cover`, `.../cover-upload`, `.../sticker`, `.../story-at`, `.../story-caption`, `.../hook`, `.../extras`, `.../share`
   (with ghost-bridge.mjs's `sharing` and its share, passed in: no import of it)
 
 ### `stats/stats.mjs`

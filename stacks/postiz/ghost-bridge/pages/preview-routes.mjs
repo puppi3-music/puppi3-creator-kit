@@ -1,13 +1,13 @@
 // pages/preview-routes.mjs: the pages the bridge serves (pages/preview-render.mjs draws them): dry-run previews (staging), the
 // page with all of a post's photos that a notification links to, the Social preview of a draft with its saves, and the
-// Shared posts page (a published post shared again).
+// Social queue page (a published post shared again).
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { esc, escAttr, previewPage, renderPreview, photosPage, sharedPage } from './preview-render.mjs';
-import { LIMITS, IMAGE_LIMITS, INSTAGRAM_IDS, TIKTOK_IDS, NO_LINK_IDS, CUSTOM_CHANNELS, CUSTOM_MAX, STICKER_TEXT_MAX, STORY_CAPTION_MAX, HOOK_MAX, SITE_TIMEZONE, MANUAL_DRAFTS,
+import { LIMITS, IMAGE_LIMITS, INSTAGRAM_IDS, TIKTOK_IDS, NO_LINK_IDS, CUSTOM_CHANNELS, CUSTOM_MAX, STICKER_TEXT_MAX, STORY_CAPTION_MAX, HOOK_MAX, EXTRAS_MAX, EXTRA_LABEL_MAX, EXTRA_TEXT_MAX, SITE_TIMEZONE, MANUAL_DRAFTS,
   BIG_DROP_TAG, STORY_TAG, MANUALPOST_TAG, PREVIEW_DIR, PREVIEW_KEEP, PREVIEW_URL, log, channelKey, PHOTOS_FILE, PHOTOS_BASE,
   PHOTO_PAGE_DAYS, GHOST_API_URL, previewStore, DRAFT_BASE, DRAFT_PREVIEWS, editCustom, setCustom,
   setFrame, loadState, loadCustom, DRY_RUN, TIKTOK_METHOD, FEATURED_DOMAINS, SERVICE_NAMES, FEATURED_LINE, FEATURED_BIO_LINE, FEATURED_LABEL } from '../config.mjs';
@@ -15,6 +15,7 @@ import { ghostPostByUuid, ghostSiteOrigin, ghostAdmin, ghostUploadImage, GHOST_K
 import { cleanLink } from '../share/content.mjs';
 import { handlePost, moveStory } from '../share/share.mjs';
 import { serveBoosts } from '../stats/ads.mjs';
+import { busy, activityNow } from '../activity.mjs';
 
 // ---------- dry-run previews ----------
 // Dry-run previews (staging): a page per post shared, written to data/previews/ and served at
@@ -23,7 +24,7 @@ import { serveBoosts } from '../stats/ads.mjs';
 // webhook in DRY_RUN, and used for draft previews.
 export const PREVIEW_SETTINGS = { LIMITS, IMAGE_LIMITS, INSTAGRAM_IDS, TIKTOK_IDS, NO_LINK_IDS, CUSTOM_CHANNELS, CUSTOM_MAX,
   MANUAL_DRAFTS, BIG_DROP_TAG, STORY_TAG, channelKey, FEATURED_DOMAINS, SERVICE_NAMES, FEATURED_LINE, FEATURED_BIO_LINE,
-  FEATURED_LABEL, STICKER_TEXT_MAX, STORY_CAPTION_MAX, HOOK_MAX, MANUALPOST_TAG, SITE_TIMEZONE, DRY_RUN, TIKTOK_METHOD };
+  FEATURED_LABEL, STICKER_TEXT_MAX, STORY_CAPTION_MAX, HOOK_MAX, EXTRAS_MAX, EXTRA_LABEL_MAX, EXTRA_TEXT_MAX, MANUALPOST_TAG, SITE_TIMEZONE, DRY_RUN, TIKTOK_METHOD };
 
 export async function writePreview(pv) {
   await fs.mkdir(PREVIEW_DIR, { recursive: true });
@@ -199,33 +200,56 @@ async function draftPreview(uuid) {
   return renderDraft(uuid, post);
 }
 
+// The longest wait between two lines of a draw's log (pv.logAt), and the line that came after it: where a slow draw spent its time
+function slowestStep(pv, total) {
+  const at = pv.logAt || [];
+  let best = { ms: 0, line: '' };
+  for (let i = 0, last = 0; i <= pv.log.length; i++) {
+    const t = i < pv.log.length ? at[i] ?? last : total;
+    if (t - last > best.ms) best = { ms: t - last, line: i < pv.log.length ? pv.log[i].trim() : '(the end of the draw)' };
+    last = t;
+  }
+  return best;
+}
+
 function renderDraft(uuid, post) {
   const key = draftKey(post);
+  const asked = Date.now();
   const run = draftQueue.then(async () => {
     const again = draftCache.get(uuid);
     if (again?.key === key && again.html) return again.html;
-    // a draft's url is its preview link; captions get the address it will have once published
-    const ghostPreview = post.url;
-    const live = /\/p\/[0-9a-f-]{36}\/?$/.test(post.url || '') && post.slug
-      ? new URL(`/${post.slug}/`, post.url).toString() : post.url;
-    const pv = { post: { ...post, url: live }, at: new Date(), entries: [], notes: [], log: [], files: [],
-      media: null, base: DRAFT_BASE, draft: true, ghostPreview };
-    await previewStore.run(pv, async () => {
-      try { await handlePost(pv.post); } catch (e) { log(`ERROR: ${e.message}`); }
-    });
-    const html = renderPreview(pv, PREVIEW_SETTINGS);
-    // a page that hit an error (Postiz down, a failed download) isn't kept: the next load tries again
-    const failed = pv.log.some((l) => l.startsWith('ERROR'));
-    draftCache.delete(uuid);
-    draftCache.set(uuid, { key, html: failed ? null : html, post });
-    if (draftCache.size > DRAFT_CACHE_SIZE) draftCache.delete(draftCache.keys().next().value);
-    log(`social preview: "${post.title}" (${post.status}), ${pv.entries.length} channel entr${pv.entries.length === 1 ? 'y' : 'ies'}`);
-    return html;
+    const t0 = Date.now();
+    const finish = busy('preview', `Drawing the Social preview of "${post.title || 'a post'}"`, { uuid, quiet: true });
+    try {
+      // a draft's url is its preview link; captions get the address it will have once published
+      const ghostPreview = post.url;
+      const live = /\/p\/[0-9a-f-]{36}\/?$/.test(post.url || '') && post.slug
+        ? new URL(`/${post.slug}/`, post.url).toString() : post.url;
+      const pv = { post: { ...post, url: live }, at: new Date(), entries: [], notes: [], log: [], files: [],
+        media: null, base: DRAFT_BASE, draft: true, ghostPreview, t0 };
+      await previewStore.run(pv, async () => {
+        try { await handlePost(pv.post); } catch (e) { log(`ERROR: ${e.message}`); }
+      });
+      const html = renderPreview(pv, PREVIEW_SETTINGS);
+      // a page that hit an error (Postiz down, a failed download) isn't kept: the next load tries again
+      const failed = pv.log.some((l) => l.startsWith('ERROR'));
+      draftCache.delete(uuid);
+      // (nor one whose video is still being read, or its copy made: the next load says when it's ready)
+      draftCache.set(uuid, { key, html: failed || ['making', 'checking'].includes(pv.media?.fitState) ? null : html, post });
+      if (draftCache.size > DRAFT_CACHE_SIZE) draftCache.delete(draftCache.keys().next().value);
+      // (how long it waited for another draw, one at a time; and a slow one's longest step, to see where the time went)
+      const took = Date.now() - t0, waited = t0 - asked, slow = took > 5000 && slowestStep(pv, took);
+      log(`social preview: "${post.title}" (${post.status}), ${pv.entries.length} channel entr${pv.entries.length === 1 ? 'y' : 'ies'}, in ${(took / 1000).toFixed(1)}s`
+        + (waited > 1000 ? ` (after waiting ${(waited / 1000).toFixed(1)}s for another preview)` : '')
+        + (slow ? `; longest step ${(slow.ms / 1000).toFixed(1)}s, before: ${slow.line.slice(0, 160)}` : ''));
+      return html;
+    } finally { finish(); }
   });
   draftQueue = run.catch(() => {});
   return run;
 }
 
+const sendPage = (res, html) => res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
 export const sendJson = (res, code, body) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   .end(JSON.stringify(body));
 // The request's JSON body, or null after answering with an error
@@ -254,29 +278,43 @@ async function saveFrame(req, res, uuid) {
   return sendJson(res, 200, { ok: true });
 }
 
-// POST /ghost/social-preview/<uuid>/cover {src}: the Reel/TikTok cover, one of the post's images ('' = none: the
-// video's first frame, as the networks pick it)
+// POST /ghost/social-preview/<uuid>/cover {network: instagram|tiktok, src}: that network's cover (the Reel's or the
+// TikTok's, each its own), one of the post's images ('' = none: the video's first frame, as the networks pick it).
+// Answers with the re-rendered page, which the page swaps its cover cards and notifications from (no reload).
+const COVER_NETS = ['instagram', 'tiktok'];
+// an older single cover becomes each network's own, then this one changes
+function setCover(m, network, src) {
+  const covers = m.covers || (m.cover ? { instagram: m.cover, tiktok: m.cover } : {});
+  delete m.cover;
+  if (src) covers[network] = src; else delete covers[network];
+  if (Object.keys(covers).length) m.covers = covers; else delete m.covers;
+}
 async function saveCover(req, res, uuid) {
   const body = await readJson(req, res);
   if (!body) return;
   const src = typeof body.src === 'string' ? body.src.trim() : null;
   if (src === null || (src && (!/^https?:\/\//.test(src) || src.length > 2048))) return sendJson(res, 400, { error: 'bad image' });
+  if (!COVER_NETS.includes(body.network)) return sendJson(res, 400, { error: 'network is instagram or tiktok' });
   const hit = draftCache.get(uuid);
   const post = hit?.post || await ghostPostByUuid(uuid);
   if (!post) return sendJson(res, 404, { error: 'no post has that preview link' });
-  await editCustom(post.id, (m) => { if (src) m.cover = src; else delete m.cover; });
+  await editCustom(post.id, (m) => setCover(m, body.network, src));
   if (hit) hit.html = null;
-  log(`social preview: Reel/TikTok cover for "${post.title}": ${src ? src.split('/').pop() : 'the first frame'}`);
-  return sendJson(res, 200, { ok: true });
+  log(`social preview: ${body.network} cover for "${post.title}": ${src ? src.split('/').pop() : 'the first frame'}`);
+  return sendPage(res, await renderDraft(uuid, post));
 }
 
-// POST /ghost/social-preview/<uuid>/cover-upload (the picture itself, Content-Type image/jpeg|png|webp; X-File-Name):
-// a Reel/TikTok cover of your own, put in Ghost's images (the notification attaches it from there) and picked
+// POST /ghost/social-preview/<uuid>/cover-upload (the picture itself, Content-Type image/jpeg|png|webp; X-File-Name;
+// X-Network: instagram|tiktok): a cover of your own, put in Ghost's images (the notification attaches it from there)
+// and picked for that network. Answers with the re-rendered page, as a pick does.
 const COVER_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const COVER_MAX = 20 * 1024 * 1024;
+const COVER_UPLOADS = 8;
 async function uploadCover(req, res, uuid) {
   const type = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (!COVER_TYPES[type]) return sendJson(res, 415, { error: 'send a JPEG, PNG or WebP picture' });
+  const network = String(req.headers['x-network'] || '');
+  if (!COVER_NETS.includes(network)) return sendJson(res, 400, { error: 'X-Network is instagram or tiktok' });
   const chunks = [];
   let size = 0;
   for await (const c of req) { size += c.length; if (size > COVER_MAX) return sendJson(res, 413, { error: 'the picture is over 20 MB' }); chunks.push(c); }
@@ -292,10 +330,12 @@ async function uploadCover(req, res, uuid) {
     log(`social preview: cover upload for "${post.title}": ${e.message}`);
     return sendJson(res, 502, { error: `Ghost didn't take the picture: ${e.message}` });
   }
-  await editCustom(post.id, (m) => { m.cover = src; });
+  // picked for that network, and kept with the others uploaded for this post (the newest COVER_UPLOADS, offered on both
+  // cards), so picking another doesn't lose it
+  await editCustom(post.id, (m) => { setCover(m, network, src); m.coverUploads = [...(m.coverUploads || []).filter((u) => u !== src), src].slice(-COVER_UPLOADS); });
   if (hit) hit.html = null;
-  log(`social preview: Reel/TikTok cover for "${post.title}": uploaded ${src.split('/').pop()}`);
-  return sendJson(res, 200, { ok: true, src });
+  log(`social preview: ${network} cover for "${post.title}": uploaded ${src.split('/').pop()}`);
+  return sendPage(res, await renderDraft(uuid, post));
 }
 
 // POST /ghost/social-preview/<uuid>/listen {url}: the post's featured link: '' = found automatically,
@@ -435,6 +475,26 @@ async function saveStoryCaption(req, res, uuid) {
   return sendJson(res, 200, { ok: true });
 }
 
+// POST /ghost/social-preview/<uuid>/extras {items: [{label, text}]}: the extra notifications (user asked: anything extra
+// the editor wants to send whoever posts, to copy, e.g. a YouTube first comment), all of them, in order; empty ones are
+// dropped. Answers with the re-rendered page, which the page swaps its notifications from.
+async function saveExtras(req, res, uuid) {
+  const body = await readJson(req, res);
+  if (!body) return;
+  if (!Array.isArray(body.items) || body.items.length > EXTRAS_MAX) return sendJson(res, 400, { error: `up to ${EXTRAS_MAX} notifications` });
+  const items = body.items.map((x) => ({ label: String(x?.label ?? '').replace(/\s+/g, ' ').trim(),
+    text: String(x?.text ?? '').replace(/\r\n/g, '\n').trim() })).filter((x) => x.label || x.text);
+  if (items.some((x) => Array.from(x.label).length > EXTRA_LABEL_MAX)) return sendJson(res, 400, { error: `a name longer than ${EXTRA_LABEL_MAX} characters` });
+  if (items.some((x) => Array.from(x.text).length > EXTRA_TEXT_MAX)) return sendJson(res, 400, { error: `a text longer than ${EXTRA_TEXT_MAX} characters` });
+  const hit = draftCache.get(uuid);
+  const post = hit?.post || await ghostPostByUuid(uuid);
+  if (!post) return sendJson(res, 404, { error: 'no post has that preview link' });
+  await editCustom(post.id, (m) => { if (items.length) m.extras = items; else delete m.extras; });
+  if (hit) hit.html = null;
+  log(`social preview: extra notifications for "${post.title}": ${items.length || 'none'}`);
+  return sendPage(res, await renderDraft(uuid, post));
+}
+
 // POST /ghost/social-preview/<uuid>/custom {channel, text}: save (or with an empty text, remove) a channel's own
 // text. Answers with the re-rendered page, which the page swaps that channel's cards from.
 async function saveCustomText(req, res, uuid) {
@@ -452,11 +512,10 @@ async function saveCustomText(req, res, uuid) {
   await setCustom(post.id, channel, text);
   if (hit) hit.html = null;
   log(`social preview: ${text ? 'saved' : 'removed'} modified ${channel} text for "${post.title}"`);
-  const html = await renderDraft(uuid, post);
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
+  return sendPage(res, await renderDraft(uuid, post));
 }
 
-// The Shared posts page (/ghost/social-preview/): on its first page the posts still to come (scheduled, soonest first;
+// The Social queue page (/ghost/social-preview/): on its first page the posts still to come (scheduled, soonest first;
 // drafts, last edited first, COMING_MAX of each), then the site's published posts, newest first, SHARED_PAGE_SIZE a
 // page, each with what posted.json says the bridge did with it (and the shares before, `earlier`); each opens the
 // post's Social preview, where a published post gets "Share again now" (shareAgain).
@@ -488,7 +547,7 @@ async function sharedPosts(page, sharing) {
   return sharedPage({
     scheduled: scheduled.posts || [], drafts: drafts.posts || [],
     posts: posts.map((post) => ({ ...post, shared: withStoryAt(post, state[post.id], customs[post.id]), sharing: sharing.has(post.id) })),
-    page, next: meta?.pagination?.next || null, dryRun: DRY_RUN, timeZone: SITE_TIMEZONE,
+    page, next: meta?.pagination?.next || null, dryRun: DRY_RUN, timeZone: SITE_TIMEZONE, activity: `${DRAFT_BASE}/activity.json`,
   });
 }
 
@@ -507,11 +566,15 @@ async function shareAgain(req, res, uuid, { sharing, share }) {
   if (!post) return sendJson(res, 404, { error: 'no post has that preview link' });
   if (post.status !== 'published') return sendJson(res, 409, { error: `only a published post can be shared from here (this one is ${post.status})` });
   if (sharing.has(post.id)) return sendJson(res, 409, { error: "it's being shared right now" });
-  log(`share again: "${post.title}" (from the Shared posts page)${only ? ` on ${only.join(', ')}` : ''}`);
+  log(`share again: "${post.title}" (from the Social queue page)${only ? ` on ${only.join(', ')}` : ''}`);
   draftCache.delete(uuid);
   share(post, only).catch((e) => log(`ERROR: ${e.message}`)).finally(() => draftCache.delete(uuid));
   sendJson(res, 202, { ok: true });
 }
+
+// What each save is, for the popover's history
+const SAVED = { custom: 'the text', frame: 'the framing', cover: 'the cover', 'cover-upload': 'an uploaded cover', listen: 'the featured link',
+  sticker: 'the sticker', 'story-at': "the Story's time", 'story-caption': "the Story's caption", hook: 'the on-screen hook', extras: 'the extra notifications' };
 
 export async function serveDraftPreview(req, res, p, sharer = { sharing: new Set(), share: async () => {} }) {
   const headers = {
@@ -545,6 +608,13 @@ export async function serveDraftPreview(req, res, p, sharer = { sharing: new Set
   if (new RegExp(`^${DRAFT_BASE}/boosts/?$`).test(p)) {
     return serveBoosts(req, res, headers, { originOk: async () => req.headers.origin === await ghostSiteOrigin() });
   }
+  // what the bridge is doing (activity.mjs), for the pages' corner popover; polled while a page is open
+  if (p === `${DRAFT_BASE}/activity.json` && req.method === 'GET') {
+    // ?history=1: the history a page at a time (limit, before: the last one's `done`), as it's scrolled
+    const q = new URL(req.url, 'http://x').searchParams;
+    return sendJson(res, 200, activityNow(Date.now(), q.has('history')
+      ? { all: true, before: Number(q.get('before')) || undefined, limit: Math.min(100, Math.max(1, Number(q.get('limit')) || 30)) } : {}));
+  }
   const media = new RegExp(`^${DRAFT_BASE}/(media/[\\w-][\\w.-]*\\.mp4)$`).exec(p);
   if (media) return serveFile(req, res, path.join(PREVIEW_DIR, media[1]));
   if (p === `${DRAFT_BASE}/` && req.method === 'GET') {
@@ -555,12 +625,25 @@ export async function serveDraftPreview(req, res, p, sharer = { sharing: new Set
       return res.writeHead(502, headers).end(draftPage('Couldn\'t load the posts', e.message));
     }
   }
-  const m = new RegExp(`^${DRAFT_BASE}/${UUID}/(custom|frame|cover|cover-upload|listen|sticker|story-at|story-caption|hook|share)?$`).exec(p) || new RegExp(`^${DRAFT_BASE}/${UUID}()$`).exec(p);
+  const m = new RegExp(`^${DRAFT_BASE}/${UUID}/(custom|frame|cover|cover-upload|listen|sticker|story-at|story-caption|hook|extras|share)?$`).exec(p) || new RegExp(`^${DRAFT_BASE}/${UUID}()$`).exec(p);
   if (m?.[2] && req.method === 'POST') {
     // saves come from the preview page itself: a page on another site can't make your browser send one
     if (req.headers.origin !== await ghostSiteOrigin()) return sendJson(res, 403, { error: 'wrong origin' });
     if (m[2] === 'share') return shareAgain(req, res, m[1], sharer);
-    return ({ frame: saveFrame, cover: saveCover, 'cover-upload': uploadCover, listen: saveListen, sticker: saveSticker, 'story-at': saveStoryAt, 'story-caption': saveStoryCaption, hook: saveHook }[m[2]] || saveCustomText)(req, res, m[1]);
+    // each save goes in the popover's history (the page itself says it at once)
+    const what = SAVED[m[2]] || 'the text';
+    const finish = busy('save', `Saving ${what}`, { uuid: m[1] });
+    try {
+      await ({ frame: saveFrame, cover: saveCover, 'cover-upload': uploadCover, listen: saveListen, sticker: saveSticker, 'story-at': saveStoryAt, 'story-caption': saveStoryCaption, hook: saveHook, extras: saveExtras }[m[2]] || saveCustomText)(req, res, m[1]);
+    } finally {
+      // (the post's title once the save has read it: the same words for a run of saves, so they make one line)
+      const code = res.statusCode || res.status;
+      const post = draftCache.get(m[1])?.post?.title || (await ghostPostByUuid(m[1]).catch(() => null))?.title;
+      const of = post ? ` for "${post}"` : '';
+      finish(code >= 400 || !code ? { ok: false, text: `Couldn't save ${what}${of}`, note: code ? `the bridge answered ${code}` : 'no answer' }
+        : { text: `Saved ${what}${of}` });
+    }
+    return;
   }
   if (!m || m[2] || req.method !== 'GET') return res.writeHead(404, headers).end(draftPage('Not found', 'Open this from a post\'s Preview in Ghost.'));
   let html;

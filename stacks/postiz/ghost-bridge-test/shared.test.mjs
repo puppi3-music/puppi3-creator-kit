@@ -1,4 +1,4 @@
-// Sharing a post again: handlePost's `again` (posted.json keeps the earlier share), and the Shared posts page with its
+// Sharing a post again: handlePost's `again` (posted.json keeps the earlier share), and the Social queue page with its
 // "Share again now" (pages/preview-routes.mjs), against a fake Ghost and Postiz (fake-web.mjs).
 import './env.mjs';
 import { web } from './fake-web.mjs';
@@ -90,7 +90,7 @@ test("#bigdrop shared again: Instagram's Story reminder and its feed post are ti
   assert.deepEqual((await loadState()).p1.results, first.results, 'the feed post fixed, the Story as it was');
 });
 
-test("a Story set for later: the Shared posts page says it's still to come, until its time", async () => {
+test("a Story set for later: the Social queue page says it's still to come, until its time", async () => {
   web.on(`${POSTIZ}/integrations`, [{ id: 'c1', identifier: 'bluesky', name: 'Bluesky', disabled: false },
     { id: 'c3', identifier: 'instagram-standalone', name: 'Instagram', disabled: false }]);
   web.on(`${POSTIZ}/upload-from-url`, { id: 'm1', path: 'https://uploads.example.com/clip.mp4' });
@@ -154,7 +154,7 @@ test("a Story's caption is kept with its share, whatever the preview says later"
   }
 });
 
-test('the Shared posts page: each published post, what each network got, a link to its preview', async () => {
+test('the Social queue page: each published post, what each network got, a link to its preview', async () => {
   await recordShared('p1', { title: 'New mix', at: '2026-10-20T18:01:00.000Z', results: { bluesky: 'ok', 'instagram-standalone': 'manual', tiktok: 'error' },
     earlier: [{ at: '2026-10-19T10:00:00.000Z', results: {} }] });
   const res = await ask('GET', '/ghost/social-preview/', { sharer: sharer() });
@@ -173,6 +173,58 @@ test('the Shared posts page: each published post, what each network got, a link 
   assert.deepEqual(web.calls(`${GHOST}/ghost/api/admin/posts/?`).map((c) => new URL(c.url).searchParams.get('page')), ['2']);
 
   assert.equal((await ask('GET', '/ghost/social-preview/', { cookie: null })).status, 401, 'staff only');
+});
+
+test('the corner popover: the Social queue polls activity.json (staff only), what runs and what finished', async () => {
+  const { busy } = await import('../ghost-bridge/activity.mjs');
+  const page = (await ask('GET', '/ghost/social-preview/', { sharer: sharer() })).body;
+  assert.match(page, /<div id="activity" class="activity" data-url="\/ghost\/social-preview\/activity\.json" role="status"[^>]* hidden><\/div><script>/);
+  const share = busy('share', 'Sharing "New mix"', { uuid: UUID });
+  const drawn = busy('preview', 'Drawing the Social preview of "New mix"', { uuid: UUID, quiet: true });
+  let d = JSON.parse((await ask('GET', '/ghost/social-preview/activity.json')).body);
+  assert.deepEqual(d.running.map((i) => [i.kind, i.text, i.uuid]), [['share', 'Sharing "New mix"', UUID], ['preview', 'Drawing the Social preview of "New mix"', UUID]]);
+  assert.equal(typeof d.at, 'number');
+  share({ ok: false, text: 'Shared "New mix", but some failed', note: 'tiktok' });
+  drawn();
+  share({ text: 'ended twice' }); // a second end changes nothing
+  d = JSON.parse((await ask('GET', '/ghost/social-preview/activity.json')).body);
+  assert.deepEqual(d.running, []);
+  // (other tests' video reads and saves are among the finished too)
+  assert.deepEqual(d.recent.filter((i) => i.kind === 'share' || i.kind === 'preview').map((i) => [i.kind, i.ok, i.text, i.note]), [['share', false, 'Shared "New mix", but some failed', 'tiktok']],
+    'a preview drawn is quiet: not kept among the finished');
+  assert.equal((await ask('GET', '/ghost/social-preview/activity.json', { cookie: null })).status, 401, 'staff only');
+});
+
+test("the popover's history: every save, typing's saves as one line, failures; ?history=1 all of it, kept in a file", async () => {
+  const { activityNow, keepActivity } = await import('../ghost-bridge/activity.mjs');
+  const saved = () => activityNow(Date.now(), { all: true }).recent.filter((i) => i.kind === 'save' && i.uuid === UUID);
+  for (const text of ['One', 'One more']) await ask('POST', `/ghost/social-preview/${UUID}/custom`, { body: { channel: 'bluesky', text } });
+  const texts = saved().filter((i) => i.text === 'Saved the text for "New mix"');
+  assert.equal(texts.length, 1, 'two saves of the text in a row: one line');
+  assert.equal(texts[0].ok, true);
+  await ask('POST', `/ghost/social-preview/${UUID}/frame`, { body: 'not an object' });
+  const failed = saved()[0];
+  assert.equal(failed.ok, false);
+  assert.match(failed.text, /^Couldn't save the framing/);
+  assert.match(failed.note, /answered 4\d\d/);
+  const all = JSON.parse((await ask('GET', '/ghost/social-preview/activity.json?history=1')).body);
+  assert.ok(all.recent.some((i) => i.id === failed.id));
+  // read back from the file at start-up, after what's newer
+  const file = path.join(path.dirname(STATE_FILE), 'activity-test.json');
+  const old = { id: 'old-1', kind: 'share', text: 'Shared "Last week"', ok: true, since: Date.now() - 3 * 86_400_000, done: Date.now() - 3 * 86_400_000 };
+  await fs.writeFile(file, JSON.stringify([old, { id: 'too-old', kind: 'share', text: 'x', ok: true, done: Date.now() - 40 * 86_400_000 }]));
+  await keepActivity(file);
+  const kept = activityNow(Date.now(), { all: true }).recent;
+  assert.equal(kept.at(-1).id, 'old-1', 'older than 30 days: dropped');
+  assert.ok(!activityNow().recent.some((i) => i.id === 'old-1'), 'the popover itself: the last 15 minutes');
+  // a page at a time, the next from the last one's time
+  const first = JSON.parse((await ask('GET', '/ghost/social-preview/activity.json?history=1&limit=2')).body);
+  assert.equal(first.recent.length, 2);
+  assert.equal(first.more, true);
+  const next = JSON.parse((await ask('GET', `/ghost/social-preview/activity.json?history=1&limit=100&before=${first.recent[1].done}`)).body);
+  assert.ok(next.recent.every((i) => i.done < first.recent[1].done));
+  assert.equal(next.recent.at(-1).id, 'old-1');
+  assert.equal(next.more, false);
 });
 
 test('shared before the bridge noted the Story\'s time: the Social preview\'s time says it\'s still to come', async () => {

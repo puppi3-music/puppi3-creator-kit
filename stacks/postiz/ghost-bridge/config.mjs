@@ -78,6 +78,10 @@ export const PHOTO_PAGE_DAYS = Math.max(1, Number(env.PHOTO_PAGE_DAYS) || 14); /
 export const CUSTOM_MAX = 5000;
 export const STICKER_TEXT_MAX = 60;
 export const STORY_CAPTION_MAX = 250; // text you add on a Story with Aa: a line or three, not a feed caption
+// Extra notifications (custom.extras): text the editor sends whoever posts, each to copy (a YouTube first comment...)
+export const EXTRAS_MAX = 10;
+export const EXTRA_LABEL_MAX = 60;
+export const EXTRA_TEXT_MAX = 2000;
 export const HOOK_MAX = 100; // the Reel/TikTok on-screen hook: a line or two you add as text in the app
 // Dry-run previews: an HTML page per webhook showing each channel's post, served at /previews/
 export const PREVIEWS = DRY_RUN && (env.PREVIEWS || 'true') === 'true';
@@ -92,6 +96,8 @@ export const DRAFT_PREVIEWS = /^[0-9a-f]{24}:[0-9a-f]{64}$/.test(GHOST_ADMIN_API
 // checks with Ghost. /social-preview/<uuid>/ (the theme's old link) redirects here.
 export const DRAFT_BASE = '/ghost/social-preview';
 export const SHARE_VIDEO = (env.SHARE_VIDEO || 'true') === 'true';
+// how often drafts' and scheduled posts' videos are checked, and made to fit every network ahead (0 = only when shared)
+export const VIDEO_PREP_MINUTES = Number(env.VIDEO_PREP_MINUTES ?? 5);
 // Gallery cards: their images go out with the feature image, up to MAX_IMAGES in all
 export const GALLERY = (env.GALLERY || 'true') === 'true';
 export const MAX_IMAGES = Math.min(20, Math.max(1, Number(env.MAX_IMAGES || 10)));
@@ -179,7 +185,8 @@ export const GRAFANA_URL = (env.GRAFANA_URL || '').replace(/\/$/, '');
 export const previewStore = new AsyncLocalStorage();
 export const log = (...a) => {
   const pv = previewStore.getStore();
-  if (pv?.draft) return pv.log.push(a.join(' ')); // draft previews only go on the page
+  // draft previews only go on the page, each line with its time since the draw began (pv.t0; logAt, beside the lines)
+  if (pv?.draft) { if (pv.t0) (pv.logAt ||= [])[pv.log.length] = Date.now() - pv.t0; return pv.log.push(a.join(' ')); }
   console.log(new Date().toISOString(), ...a);
   pv?.log.push(a.join(' '));
 };

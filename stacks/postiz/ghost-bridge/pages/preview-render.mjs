@@ -121,25 +121,35 @@ function previewCard(e, pv, s) {
   // Instagram feed photos: placed as saved; on a draft preview they can be dragged
   const frames = isIG && !story && list[0]?.kind === 'image' ? pv.custom?.frames || {} : null;
   const pan = !!(frames && pv.draft);
-  // the on-screen hook (pv.custom.hook) over an Instagram/TikTok feed post, as you'd add it with text in the app; on a
+  // the on-screen hook (pv.custom.hook) over an Instagram/TikTok feed post, as you'd add it with text in the app (with the
+  // white background on: each line its own box hugging it, as both apps draw it, ~6% of the width; user asked if it
+  // looked right, 2026-12-03: it was one rectangle round every line at a fixed 15px); on a
   // draft it's always there (hidden while empty) so typing in the hook box shows it live
   const hookNet = isIG ? 'instagram' : 'tiktok';
   const hookText = !story && (isIG || isTT) ? hookOf(pv.custom, hookNet) : '';
   const hookOver = !story && (isIG || isTT) && (hookText || pv.draft)
-    ? `<div class="hook-over" data-hook-over="${hookNet}"${hookText ? '' : ' hidden'}>${esc(hookText)}</div>` : '';
+    ? `<div class="hook-over"><span data-hook-over="${hookNet}"${hookText ? '' : ' hidden'}>${esc(hookText)}</span></div>` : '';
+
+  // a Story's caption (custom.storyCaption, for one posted by hand: e.caption), where Instagram's "Add a caption" puts it
+  // (user: it goes in a standard spot, 2026-12-03): at the bottom, above the reply bar, like a comment (not Aa text in
+  // the middle, as it was, over the sticker); on a draft it's always there (hidden while empty) so typing shows it live
+  const storyCap = story ? e.caption || '' : '';
+  const storyCapOver = story && (storyCap || (pv.draft && e.status !== 'auto'))
+    ? `<div class="story-cap" data-story-cap-over${storyCap ? '' : ' hidden'}>${esc(storyCap)}</div>` : '';
 
   let body;
   if (e.status === 'skip') {
     body = '<div class="skipped">Nothing goes to this channel.</div>';
   } else if (story) {
     body = `<div class="phone${video}">${mediaSet(list, { cls: 'fill' }) || '<div class="nomedia">No media</div>'}
-      ${e.stickerOn ? `<div class="sticker${e.stickerUrl ? '' : ' plain'}">${e.stickerUrl ? '🔗 ' : ''}${esc(e.stickerText || shortUrl(e.stickerUrl))}</div>` : ''}<div class="bars"></div><div class="over top">${avatar(e)}<b>${who}</b><span class="soft">now</span></div>
+      ${storyCapOver}<div class="story-mid">${e.stickerOn ? `<div class="sticker${e.stickerUrl ? '' : ' plain'}">${e.stickerUrl ? '🔗 ' : ''}${esc(e.stickerText || shortUrl(e.stickerUrl))}</div>` : ''}</div><div class="bars"></div><div class="over top">${avatar(e)}<b>${who}</b><span class="soft">now</span></div>
       <div class="over reply"><span class="field">Send message</span><span class="icons">${icons('heart', 'send')}</span></div></div>
-      <div class="dim small">${e.stickerOn && e.stickerUrl ? `No caption. The sticker links to ${esc(e.stickerUrl)}${e.stickerText ? ` and says "${esc(e.stickerText)}"` : ''}.`
-        : e.stickerOn ? `No caption. Its text, with no link: "${esc(e.stickerText)}".`
-        : e.stickerPicked ? 'No caption. The sticker has no link and no text, so there\'s nothing to add.'
-        : 'stickerAuto' in e ? 'No caption and no sticker.'
-        : 'No caption. Add a link sticker in the app.'}</div>`;
+      <div class="dim small">${storyCap ? `Caption: "<span data-story-cap-line>${esc(storyCap)}</span>" (Add a caption, as you post it).` : 'No caption.'}
+        ${e.stickerOn && e.stickerUrl ? `The sticker links to ${esc(e.stickerUrl)}${e.stickerText ? ` and says "${esc(e.stickerText)}"` : ''}.`
+        : e.stickerOn ? `Its sticker's text, with no link: "${esc(e.stickerText)}".`
+        : e.stickerPicked ? 'The sticker has no link and no text, so there\'s nothing to add.'
+        : 'stickerAuto' in e ? 'No sticker.'
+        : 'Add a link sticker in the app.'}</div>`;
   } else if (isTT) {
     body = `<div class="phone${video}">${mediaSet(list, { cls: 'fill' }) || '<div class="nomedia">No media</div>'}${hookOver}
       <div class="rail">${avatar(e)}<span class="icons col">${icons('heart', 'comment', 'bookmark', 'share')}</span></div>
@@ -212,25 +222,27 @@ function previewCard(e, pv, s) {
       + ` placeholder="Text for the Story (optional)">${esc(storyCaption)}</textarea>`
       + `<div class="hint">${e.status === 'auto' ? `<b>Postiz posts this Story, and Instagram's API takes no text with a Story,`
         + ` so this isn't used.</b> Add ${esc(s.MANUALPOST_TAG || '#manualpost')} to post it yourself with it.`
-        : 'Instagram\'s API can\'t put text on a Story, so your reminder gives it to copy: add it with Aa in the app.'}`
+        : 'Instagram\'s API can\'t put text on a Story, so your reminder gives it to copy: paste it in Add a caption as you post it.'}`
       + ' Saves when you click away.</div></div></div>';
-  // Draft previews, a video's Instagram/TikTok feed post: its cover, one of the post's images (pv.coverPick), or none
+  // Draft previews, a video's Instagram/TikTok feed post: its own cover (pv.coverPick.chosen[network]), one of the
+  // post's images or a picture uploaded for it (offered on both cards), or none
   const cp = pv.coverPick;
+  const coverNow = cp?.chosen?.[hookNet] || '';
   const coverEditor = !pv.draft || story || e.status === 'skip' || !(isIG || isTT) || !cp?.video ? ''
-    : `<div class="editor"><span class="toggle">Cover</span><span class="lsaved vsaved" aria-live="polite"></span>`
-      + `<div class="covers" role="radiogroup" aria-label="Cover">`
-      + [['', ''], ...cp.options.map((u) => [u, u])].map(([u]) => `<label class="cover${(cp.chosen || '') === u ? ' on' : ''}"`
+    : `<div class="editor cover-ed"><span class="toggle">Cover</span><span class="lsaved vsaved" aria-live="polite"></span>`
+      + `<div class="covers" role="radiogroup" aria-label="${isIG ? 'Instagram' : 'TikTok'} cover">`
+      + ['', ...cp.options].map((u) => `<label class="cover${coverNow === u ? ' on' : ''}"`
         + ` title="${escAttr(u ? u.split('/').pop() : 'The first frame of the video')}"><input type="radio" name="cover-${escAttr(e.label)}"`
-        + ` data-cover value="${escAttr(u)}"${(cp.chosen || '') === u ? ' checked' : ''}>`
+        + ` data-cover="${hookNet}" value="${escAttr(u)}"${coverNow === u ? ' checked' : ''}>`
         + (u ? `<img src="${escAttr(u)}" alt="" loading="lazy">` : '<span class="cic">▶</span><span>First<br>frame</span>') + '</label>').join('')
       + '<label class="cover up" title="A picture of your own (JPEG, PNG or WebP; 1080×1920 fits a Reel and a TikTok)">'
-      + '<input type="file" accept="image/jpeg,image/png,image/webp" data-cover-upload><span class="cic">+</span><span>Upload</span></label>'
-      + `</div><div class="hint">${cp.chosen ? 'The video goes as it is, and a notification brings this picture for you to set as'
+      + `<input type="file" accept="image/jpeg,image/png,image/webp" data-cover-upload="${hookNet}"><span class="cic">+</span><span>Upload</span></label>`
+      + `</div><div class="hint">Just for ${isIG ? 'Instagram' : 'TikTok'}. ${coverNow ? 'The video goes as it is, and a notification brings this picture for you to set as'
         + ` the cover in the app (${isIG ? (e.status === 'manual' ? 'Edit cover as you post the Reel' : 'once the Reel is up: ⋯ → Edit → Edit cover')
         : e.status === 'manual' || s.TIKTOK_METHOD !== 'DIRECT_POST' ? 'Select cover → Upload before you post it' : '<b>not on TikTok: it posts straight away'
         + ' (TIKTOK_METHOD=DIRECT_POST), and a posted TikTok\'s cover can\'t be changed</b>'}).`
-        : 'The networks use the video\'s first frame. Pick a picture and a notification brings it to set as the cover in the app.'}`
-      + ' Their APIs can\'t set a cover image.</div></div>';
+        : 'The network uses the video\'s first frame. Pick a picture and a notification brings it to set as the cover in the app.'}`
+      + ' Pictures you upload stay to pick again, on either card. Their APIs can\'t set a cover image.</div></div>';
   // Draft previews, an Instagram/TikTok feed post: the optional on-screen hook (hookOf: each its own), saved on
   // leaving the box. Only a reminder: you add it as text in the app, so the video goes as it is
   const hook = hookText;
@@ -286,10 +298,15 @@ img,video{display:block;max-width:100%}.media{width:100%;border-radius:10px;bord
 .phone img,.phone video{object-fit:contain}
 [data-pan] img{cursor:grab;touch-action:none;user-select:none}[data-pan] img:active{cursor:grabbing}
 .pan-note{font-size:12px;color:var(--dim);margin:6px 0 0}
-.square{position:relative;aspect-ratio:4/5;background:#000;margin:0 -14px}
-.hook-over{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:2;background:#fff;color:#16161a;font-weight:700;
-font-size:15px;line-height:1.25;text-align:center;padding:6px 12px;border-radius:8px;max-width:80%;width:max-content;
-overflow-wrap:anywhere;pointer-events:none}.square.reel{aspect-ratio:9/16}
+.square{position:relative;container-type:inline-size;aspect-ratio:4/5;background:#000;margin:0 -14px}
+.story-mid{position:absolute;left:6%;right:6%;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;
+align-items:center;pointer-events:none}
+.story-cap{position:absolute;left:12px;right:12px;bottom:64px;z-index:2;text-align:left;color:#fff;font-size:14px;line-height:1.3;
+white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.hook-over{position:absolute;left:10%;right:10%;top:18%;z-index:2;text-align:center;pointer-events:none;
+font:600 6cqw/1.3 system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.hook-over span{background:#fff;color:#16161a;padding:.16em .4em;border-radius:.3em;-webkit-box-decoration-break:clone;
+box-decoration-break:clone;white-space:pre-line;overflow-wrap:anywhere}.square.reel{aspect-ratio:9/16}
 .square>a,.phone>a,.strip>a{display:contents}
 .swipe{position:relative;height:100%}.strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .strip::-webkit-scrollbar{display:none}
@@ -306,8 +323,8 @@ padding:3px 8px;border-radius:999px}.phone .counter{top:auto;bottom:auto;top:44p
 .grow{flex:1}.icons{display:inline-flex;gap:14px;align-items:center;color:var(--text)}
 .icons svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .icons.bar{display:flex;margin:10px 0 4px}.icons.bar.spread{justify-content:space-between;color:var(--dim);padding-right:30%}
-.phone{position:relative;aspect-ratio:9/16;background:#000;border-radius:12px;overflow:hidden;color:#fff}
-.sticker{position:absolute;left:50%;top:62%;transform:translateX(-50%);z-index:2;background:#fff;color:#1d6ff2;font-weight:600;
+.phone{position:relative;container-type:inline-size;aspect-ratio:9/16;background:#000;border-radius:12px;overflow:hidden;color:#fff}
+.sticker{background:#fff;color:#1d6ff2;font-weight:600;
 font-size:14px;padding:8px 14px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:nowrap;max-width:85%;
 overflow:hidden;text-overflow:ellipsis}.sticker.plain{color:#16161a}
 .phone .over{position:absolute;left:0;right:0;padding:12px;z-index:2;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.7)}
@@ -349,6 +366,11 @@ font-size:10px;line-height:16px;font-weight:700}
 border:1px solid var(--line);border-radius:8px;padding:5px 8px;max-width:100%}.listen input{width:32em;margin-top:6px}
 .lsaved{font-size:12px;color:var(--dim);margin-left:8px}.lsaved.err{color:var(--skip)}
 .banner{background:var(--manual-bg);color:var(--text);border-radius:10px;padding:10px 14px;margin:-6px 0 20px}
+.extras{margin-top:28px}.extras h2{font-size:16px;display:inline}.xrow{display:grid;gap:6px;margin-top:10px;padding:10px;
+background:var(--card);border:1px solid var(--line);border-radius:10px}.xrow input,.xrow textarea{font:inherit;color:inherit;background:var(--bg);
+border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:100%;box-sizing:border-box}.xrow input{font-weight:600}
+.xremove,.xadd{font:inherit;font-size:13px;color:var(--link);background:none;border:0;padding:4px 0;cursor:pointer;justify-self:start}
+.xadd{margin-top:8px}
 .notes,.log{margin-top:28px}.notes h2,.log summary{font-size:16px}
 .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;white-space:pre-wrap}
 .note .buttons{display:block;margin-top:8px;font-size:13px;color:var(--dim);white-space:normal}
@@ -363,8 +385,184 @@ color:#fff;cursor:pointer}.again button:disabled{opacity:.6;cursor:default}.agai
 .again .said.err{color:var(--skip)}
 main>h2{font-size:17px;margin:24px 0 4px}.again .nets{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 14px}.again .nets label{cursor:pointer}.pages{margin-top:16px}`;
 
+// The corner popover on the Social queue and Social preview pages: what the bridge is doing (polls activity.json,
+// the bridge's activity.mjs: shares, videos made to fit, previews being drawn), what it finished while the page was
+// open (or just before), and the page's own saves (window.bridgeBusy: "Saving…" once one takes over 0.6 s, so typing
+// doesn't flash it; "… saved" always, user asked, 2026-12-03). Polls every
+// 2 s while something runs, else every 10 s, and not while the tab is hidden. With nothing running, what's done goes
+// after 5 s; a failure stays until × (user asked, 2026-12-03), which clears every finished one. Closed, it leaves a grey
+// "History" in the corner (also in its head): the bridge's history (activity.json?history=1: shares, videos, failures,
+// every save), newest first, 30 at a time, the next as it's scrolled to the end (user asked, 2026-12-03).
+const ACTIVITY_CSS = `
+.activity{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;
+width:min(340px,calc(100vw - 32px));max-height:50vh;overflow-y:auto;background:var(--card);color:var(--text);
+border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px}
+.activity .ahead{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;cursor:pointer;position:sticky;top:0;
+background:var(--card);border-radius:12px 12px 0 0}
+.activity .ahead b{flex:1}
+.activity .ax{border:0;background:none;font:inherit;font-size:18px;line-height:1;color:var(--dim);cursor:pointer;padding:2px 6px}
+.activity ul{list-style:none;margin:0;padding:0 12px 10px;display:grid;gap:6px}
+.activity.closed ul{display:none}
+.activity li{display:flex;gap:8px;align-items:baseline}
+.activity .at{flex:1;min-width:0;overflow-wrap:anywhere}
+.activity .awhen{color:var(--dim);white-space:nowrap;font-size:12px}
+.activity .anote{display:block;color:var(--dim);font-size:12px}
+.activity .aicon{flex:none;width:12px;text-align:center;font-weight:600}
+.activity .ok .aicon,.activity .ahead .ok{color:var(--auto)}.activity .err .aicon,.activity .ahead .err{color:var(--skip)}
+.aspin{display:inline-block;flex:none;width:9px;height:9px;border:2px solid var(--line);border-top-color:var(--link);
+border-radius:50%;animation:aspin .8s linear infinite}
+@keyframes aspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.aspin{animation-duration:3s}}
+.activity .ahbtn{border:0;background:none;font:inherit;font-size:12px;color:var(--dim);cursor:pointer;padding:2px 4px}
+.activity .ahbtn:hover,.activity-pill:hover{color:var(--text)}
+.activity.history ul{padding-bottom:12px}.activity .aempty{color:var(--dim);padding:0 0 4px}
+.activity-pill{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:49;font:inherit;
+font-size:12px;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;
+cursor:pointer;opacity:.8}`;
+const ACTIVITY_JS = `(function () {
+var box = document.getElementById('activity'); if (!box) return;
+var url = box.getAttribute('data-url'), here = box.getAttribute('data-uuid') || '', base = url.replace(/[^/]*$/, '');
+var opened = Date.now(), local = [], seen = { at: 0, running: [], recent: [] }, gone = {}, known = {}, closed = false;
+var timer = null, off = false, n = 0, idle = null, history = null; // history: the list shown while it's open
+var more = false, loading = false; // the history comes HISTORY_PAGE at a time, the next as it's scrolled to the end
+var HISTORY_PAGE = 30;
+var pill = document.createElement('button');
+pill.type = 'button'; pill.className = 'activity-pill'; pill.textContent = 'History'; pill.hidden = true;
+box.after(pill);
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function ago(ms) { var s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h'; }
+function icon(state) { return state === 'run' ? '<span class="aspin" aria-hidden="true"></span>' : '<span class="aicon ' + state + '" aria-hidden="true">' + (state === 'ok' ? '✓' : '!') + '</span>'; }
+function row(state, text, note, when, uuid) {
+  var open = uuid && uuid !== here ? ' <a href="' + esc(base + uuid + '/') + '">Open</a>' : '';
+  return '<li class="' + state + '">' + icon(state) + '<span class="at">' + esc(text) + open
+    + (note ? '<span class="anote">' + esc(note) + '</span>' : '') + '</span>' + (when ? '<span class="awhen">' + when + '</span>' : '') + '</li>';
+}
+// a finished one's time in the history: how long ago under an hour, else when (in this browser's time zone)
+function when(i) {
+  var ms = seen.at - i.done;
+  if (ms < 3600000) return ago(ms) + ' ago';
+  return new Date(Date.now() - ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+// finished on the bridge: shown when it ended while this page was open, or in the 2 minutes before
+function fresh(i) { return !gone[i.id] && seen.at - i.done <= Date.now() - opened + 120000; }
+function drawHistory() {
+  var rows = seen.running.filter(function (i) { return !(i.kind === 'preview' && i.uuid === here); })
+    .map(function (i) { return row('run', i.text, '', ago(seen.at - i.since), i.uuid); })
+    .concat(history.map(function (i) { return row(i.ok ? 'ok' : 'err', i.text, i.note, when(i), i.uuid); }));
+  box.hidden = false; pill.hidden = true; box.setAttribute('aria-live', 'off'); // a list to read, not news
+  box.classList.add('history'); box.classList.remove('closed');
+  box.innerHTML = '<div class="ahead"><b>History</b><button type="button" class="ax" data-a-close aria-label="Close the history">×</button></div>'
+    + '<ul>' + rows.join('') + (more || loading ? '<li class="aempty">Loading…</li>' : rows.length ? '' : '<li class="aempty">Nothing yet.</li>') + '</ul>';
+  // a page that doesn't fill the box yet: the next one now (no scrolling would ask for it)
+  if (more && !loading && box.scrollHeight <= box.clientHeight + 40) loadHistory();
+}
+function draw() {
+  if (history) return drawHistory();
+  box.classList.remove('history'); box.setAttribute('aria-live', 'polite');
+  var rows = [], running = 0, failed = 0, done = 0;
+  local.forEach(function (l) {
+    if (!l.shown) return;
+    if (l.state === 'run') running++; else if (l.state === 'err') failed++; else done++;
+    rows.push(row(l.state, l.text, l.note, '', ''));
+  });
+  seen.running.forEach(function (i) {
+    if (i.kind === 'preview' && i.uuid === here) return; // this page's own re-draw: its save says so
+    running++; rows.push(row('run', i.text, '', ago(seen.at - i.since), i.uuid));
+  });
+  seen.recent.forEach(function (i) {
+    if (!fresh(i) || i.kind === 'save') return; // saves: the page says its own at once; all of them are in the history
+    if (!i.ok) failed++; else done++;
+    rows.push(row(i.ok ? 'ok' : 'err', i.text, i.note, ago(seen.at - i.done) + ' ago', i.uuid));
+  });
+  box.hidden = !rows.length; pill.hidden = !!rows.length;
+  // nothing running: what's done goes 5 s later (anything starting again keeps it); a failure stays until ×
+  if (running || !done) { clearTimeout(idle); idle = null; } else if (!idle) idle = setTimeout(function () { clearDone(false); }, 5000);
+  if (!rows.length) return;
+  var head = running ? 'The bridge is working' + (running > 1 ? ' on ' + running + ' things' : '…')
+    : failed ? "Something didn't work" : 'Done';
+  box.classList.toggle('closed', closed && !!running);
+  box.innerHTML = '<div class="ahead" data-a-toggle>' + icon(running ? 'run' : failed ? 'err' : 'ok') + '<b>' + head + '</b>'
+    + '<button type="button" class="ahbtn" data-a-history>History</button>'
+    + '<button type="button" class="ax" data-a-close aria-label="Close">×</button></div><ul>' + rows.join('') + '</ul>';
+}
+function busyHere() { return local.some(function (l) { return l.state === 'run'; }); }
+function poll() {
+  clearTimeout(timer);
+  if (off || document.hidden) return;
+  fetch(url, { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { if (r.status === 401 || r.status === 404) off = true; if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      var added = false;
+      d.running.forEach(function (i) { if (!known[i.id]) { known[i.id] = 1; added = true; } });
+      if (added) closed = false;
+      seen = d;
+      if (history) {
+        var have = {}; history.forEach(function (i) { have[i.id] = 1; });
+        history = d.recent.filter(function (i) { return !have[i.id]; }).concat(history);
+      }
+      draw();
+    })
+    .catch(function () {})
+    .then(function () { if (!off) timer = setTimeout(poll, seen.running.length || busyHere() ? 2000 : 10000); });
+}
+// the finished ones (all: failures too, for ×)
+function clearDone(all) {
+  idle = null;
+  seen.recent.forEach(function (i) { if (all || i.ok) gone[i.id] = 1; });
+  local = local.filter(function (l) { return l.state === 'run' || (!all && l.state === 'err'); });
+  draw();
+}
+// the next page of the history: those finished before the last one shown
+function loadHistory() {
+  if (loading || !history) return;
+  loading = true;
+  var last = history.length ? history[history.length - 1].done : 0;
+  fetch(url + '?history=1&limit=' + HISTORY_PAGE + (last ? '&before=' + last : ''), { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      if (!history) return;
+      var have = {}; history.forEach(function (i) { have[i.id] = 1; });
+      history = history.concat(d.recent.filter(function (i) { return !have[i.id]; }));
+      more = !!d.more; seen.at = d.at;
+    })
+    .catch(function () { more = false; })
+    .then(function () { loading = false; draw(); });
+}
+function openHistory() { history = []; more = true; box.scrollTop = 0; draw(); }
+pill.addEventListener('click', openHistory);
+box.addEventListener('scroll', function () {
+  if (history && more && box.scrollTop + box.clientHeight >= box.scrollHeight - 60) loadHistory();
+});
+box.addEventListener('click', function (e) {
+  if (e.target.closest('[data-a-history]')) openHistory();
+  else if (history && e.target.closest('[data-a-close]')) { history = null; clearDone(true); }
+  else if (e.target.closest('[data-a-close]')) { closed = true; clearDone(true); } else if (e.target.closest('[data-a-toggle]') && !e.target.closest('a')) { closed = !closed; draw(); }
+});
+document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+// the page's own saves: work = bridgeBusy('Saving the cover…'); then work.say(text), work.done(text), work.fail(text, why)
+window.bridgeBusy = function (text) {
+  var l = { id: ++n, text: text, state: 'run', shown: false };
+  local.push(l);
+  setTimeout(function () { if (l.state === 'run' && !l.shown) { l.shown = true; closed = false; draw(); } }, 600);
+  return {
+    say: function (t) { l.text = t; l.shown = true; closed = false; draw(); },
+    // always said once done (user asked: the popover says when the page saves), the same line from before replaced
+    done: function (t) {
+      if (l.state !== 'run') return;
+      l.state = 'ok'; if (t) l.text = t; l.shown = true;
+      local = local.filter(function (x) { return x === l || x.state !== 'ok' || x.text !== l.text; });
+      draw(); poll();
+    },
+    fail: function (t, why) { l.state = 'err'; l.text = t; l.note = why || ''; l.shown = true; closed = false; draw(); },
+  };
+};
+poll();
+})();`;
+
 // Carousels (arrows, counter, pausing videos you scroll away from) and, on draft previews, "Modify text"
 const PREVIEW_JS = `(function () {
+// a save shown in the corner popover when it takes a moment (ACTIVITY_JS; dry-run previews have none)
+function work(text) { return window.bridgeBusy ? window.bridgeBusy(text) : { say: function () {}, done: function () {}, fail: function () {} }; }
 function fit(img) {
   var box = img.closest('[data-fit]'); if (!box || box.querySelector('img') !== img || !img.naturalWidth) return;
   box.style.aspectRatio = String(Math.min(1.91, Math.max(0.8, img.naturalWidth / img.naturalHeight)));
@@ -405,11 +603,11 @@ document.addEventListener('dblclick', function (e) {
 });
 function saveFrame(img, centre) {
   var p = (img.style.objectPosition || '50% 50%').split(' ').map(parseFloat);
-  var note = img.closest('.card').querySelector('.pan-note');
+  var note = img.closest('.card').querySelector('.pan-note'), w = work('Saving the framing…');
   fetch(base + 'frame', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ src: img.dataset.src, x: centre ? null : p[0], y: centre ? null : p[1] }) })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); if (note) note.textContent = centre ? 'Centred again. Saved.' : 'Framing saved. It is cropped like this when it posts.'; })
-    .catch(function () { if (note) note.textContent = "Couldn't save the framing."; });
+    .then(function (r) { if (!r.ok) throw new Error(r.status); w.done('Framing saved'); if (note) note.textContent = centre ? 'Centred again. Saved.' : 'Framing saved. It is cropped like this when it posts.'; })
+    .catch(function (e) { w.fail("Couldn't save the framing", e.message); if (note) note.textContent = "Couldn't save the framing."; });
 }
 document.addEventListener('click', function (e) {
   var b = e.target.closest('.swipe .nav'); if (!b) return;
@@ -438,6 +636,7 @@ function save(ch, text, ta) {
   var url = location.pathname.replace(/[/]?$/, '/') + 'custom';
   document.querySelectorAll('.card[data-channel="' + ch + '"]').forEach(function (c) { c.classList.add('busy'); });
   chain = chain.then(function () {
+    var w = work('Saving the text…');
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: ch, text: text }) })
       .then(function (r) {
         return r.text().then(function (t) {
@@ -455,8 +654,9 @@ function save(ch, text, ta) {
         var n = document.querySelector('.notes'), nn = doc.querySelector('.notes');
         if (n && nn) n.replaceWith(nn); else if (n) n.remove();
         status(ch, text ? 'Saved' : same ? 'Same as the post text, so it follows the post' : 'Using the post text');
+        w.done('Text saved');
       })
-      .catch(function (e) { status(ch, "Couldn't save: " + e.message, true); })
+      .catch(function (e) { status(ch, "Couldn't save: " + e.message, true); w.fail("Couldn't save the text", e.message); })
       .then(function () { document.querySelectorAll('.card[data-channel="' + ch + '"]').forEach(function (c) { c.classList.remove('busy'); }); });
   });
 }
@@ -471,6 +671,10 @@ document.addEventListener('input', function (e) {
   if (e.target.matches('[data-hook]')) {
     var o = e.target.closest('.card').querySelector('[data-hook-over]');
     if (o) { o.textContent = e.target.value.trim(); o.hidden = !o.textContent; }
+  }
+  if (e.target.matches('[data-story-caption]')) {
+    var c = e.target.closest('.card'), so = c.querySelector('[data-story-cap-over]');
+    if (so) { so.textContent = e.target.value.trim(); so.hidden = !so.textContent; }
   }
   var ta = e.target.closest('textarea[data-channel]'); if (!ta) return;
   var ch = ta.dataset.channel; lenOf(ta); status(ch, 'Saving…');
@@ -516,30 +720,74 @@ document.addEventListener('click', function (e) {
   var names = ticked.map(function (t) { return t.getAttribute('data-name'); }).join(', ');
   if (!confirm(b.getAttribute('data-confirm').replace('{networks}', names))) return;
   b.disabled = true; said.textContent = 'Starting…'; said.classList.remove('err');
+  var w = work('Starting the share…');
   fetch(location.pathname.replace(/[/]?$/, '/') + 'share', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ networks: ticked.map(function (t) { return t.value; }) }) })
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); }, function () { if (!r.ok) throw new Error(r.status); }); })
-    .then(function () { said.innerHTML = b.getAttribute('data-done'); })
-    .catch(function (err) { b.disabled = false; said.textContent = "Couldn't share it: " + err.message; said.classList.add('err'); });
+    .then(function () { said.innerHTML = b.getAttribute('data-done'); w.done('Share started'); })
+    .catch(function (err) { b.disabled = false; said.textContent = "Couldn't share it: " + err.message; said.classList.add('err'); w.fail("Couldn't share it", err.message); });
 });
-// Saves that change the cards and notifications: then the page reloads
-// an uploaded cover: the picture itself goes, and the bridge puts it in Ghost's images
-function uploadCover(file, said) {
-  function say(t, err) { said.textContent = t; said.classList.toggle('err', !!err); }
-  if (file.size > 20 * 1024 * 1024) return say("Couldn't save: the picture is over 20 MB", true);
-  say('Uploading…');
-  fetch(location.pathname.replace(/[/]?$/, '/') + 'cover-upload', { method: 'POST',
-    headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) }, body: file })
-    .then(function (r) { if (r.ok) return location.reload(); return r.json().then(function (j) { throw new Error(j.error || r.status); }, function () { throw new Error(r.status); }); })
-    .catch(function (e) { say("Couldn't save: " + e.message, true); });
+// A cover picked or uploaded: the answer is the page re-rendered, whose cover cards (each card's covers, its mock-up)
+// and notifications replace these, so the page isn't reloaded (a reload waited for every image and the video again)
+var coverChain = Promise.resolve(), coverWaiting = 0; // (only the last answer is swapped in: an earlier one would untick a later pick)
+function coverSave(what, init, label) {
+  // (the card's own covers row: the one there when the answer comes)
+  function say(t, err) { var said = document.querySelector('.card[data-label="' + label + '"] .vsaved'); if (said) { said.textContent = t; said.classList.toggle('err', !!err); } }
+  say(what === 'cover' ? 'Saving…' : 'Uploading…');
+  var w = work(what === 'cover' ? 'Saving the cover…' : 'Uploading your picture…');
+  coverWaiting++;
+  coverChain = coverChain.then(function () {
+    return fetch(location.pathname.replace(/[/]?$/, '/') + what, init)
+      .then(function (r) {
+        return r.text().then(function (t) {
+          if (r.ok) return t;
+          var msg = r.status; try { msg = JSON.parse(t).error || msg; } catch (e) {} throw new Error(msg);
+        });
+      })
+      .then(function (html) {
+        w.done(what === 'cover' ? 'Cover saved' : 'Picture uploaded');
+        if (--coverWaiting) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('.card .cover-ed').forEach(function (ne) {
+          var nc = ne.closest('.card'), oc = document.querySelector('.card[data-label="' + nc.dataset.label + '"]'); if (!oc) return;
+          ['.cover-ed', '.mock'].forEach(function (sel) { var a = oc.querySelector(sel), b = nc.querySelector(sel); if (a && b) a.replaceWith(b); });
+        });
+        fitAll();
+        var n = document.querySelector('.notes'), nn = doc.querySelector('.notes');
+        if (n && nn) n.replaceWith(nn); else if (n) n.remove();
+        say('Saved');
+      })
+      .catch(function (e) { coverWaiting--; say("Couldn't save: " + e.message, true); w.fail("Couldn't save the cover", e.message); });
+  });
 }
+// one of the pictures: ticked and shown as the video's poster straight away, then saved
+function pickCover(input) {
+  var card = input.closest('.card');
+  card.querySelectorAll('.cover-ed .cover').forEach(function (l) { l.classList.toggle('on', l.contains(input)); });
+  var v = card.querySelector('.mock video');
+  if (v) { if (input.value) v.poster = input.value; else v.removeAttribute('poster'); }
+  coverSave('cover', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ network: input.dataset.cover, src: input.value }) }, card.dataset.label);
+}
+// an uploaded cover: the picture itself goes, and the bridge puts it in Ghost's images
+function uploadCover(input) {
+  var file = input.files[0], said = input.closest('.card').querySelector('.vsaved');
+  if (file.size > 20 * 1024 * 1024) { said.textContent = "Couldn't save: the picture is over 20 MB"; said.classList.add('err'); return; }
+  coverSave('cover-upload', { method: 'POST',
+    headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name), 'X-Network': input.dataset.coverUpload }, body: file }, input.closest('.card').dataset.label);
+}
+// Saves that change the cards and notifications: then the page reloads
 function saveMore(what, body, said) {
   function say(t, err) { if (said) { said.textContent = t; said.classList.toggle('err', !!err); } }
   say('Saving…');
+  var w = work('Saving…');
   fetch(location.pathname.replace(/[/]?$/, '/') + what, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body) })
-    .then(function (r) { if (r.ok) return location.reload(); return r.json().then(function (j) { throw new Error(j.error || r.status); }, function () { throw new Error(r.status); }); })
-    .catch(function (e) { say("Couldn't save: " + e.message, true); });
+    .then(function (r) {
+      if (r.ok) { w.say('Saved. Drawing the preview again…'); return location.reload(); }
+      return r.json().then(function (j) { throw new Error(j.error || r.status); }, function () { throw new Error(r.status); });
+    })
+    .catch(function (e) { say("Couldn't save: " + e.message, true); w.fail("Couldn't save", e.message); });
 }
 document.addEventListener('change', function (e) {
   var other = document.querySelector('[data-listen-other]');
@@ -556,17 +804,69 @@ document.addEventListener('change', function (e) {
     addr.hidden = true; saveMore('sticker', { link: e.target.value }, document.querySelector('.ssaved'));
   } else if (e.target.matches('[data-sticker-other]') && e.target.value.trim()) saveMore('sticker', { link: e.target.value.trim() }, document.querySelector('.ssaved'));
   else if (e.target.matches('[data-sticker]')) saveMore('sticker', { text: e.target.value.trim() }, document.querySelector('.ssaved'));
-  else if (e.target.matches('[data-cover]')) saveMore('cover', { src: e.target.value }, e.target.closest('.editor').querySelector('.vsaved'));
-  else if (e.target.matches('[data-cover-upload]') && e.target.files[0]) uploadCover(e.target.files[0], e.target.closest('.editor').querySelector('.vsaved'));
+  else if (e.target.matches('[data-cover]')) pickCover(e.target);
+  else if (e.target.matches('[data-cover-upload]') && e.target.files[0]) uploadCover(e.target);
   else if (e.target.matches('[data-hook]')) {
     saveMore('hook', { network: e.target.dataset.hook, text: e.target.value.trim() }, e.target.closest('.editor').querySelector('.hsaved'));
   } else if (e.target.matches('[data-story-caption]')) saveMore('story-caption', { text: e.target.value.trim() }, document.querySelector('.csaved'));
 });
+// Extra notifications: all of them saved together, in order, as you type (and on adding or removing one); the
+// answer is the page re-rendered, whose notifications replace these
+var xChain = Promise.resolve(), xTimer = null;
+function extrasSave() {
+  clearTimeout(xTimer);
+  var box = document.querySelector('.extras'); if (!box) return;
+  var said = box.querySelector('.xsaved');
+  var items = [].map.call(box.querySelectorAll('.xlist .xrow'), function (r) {
+    return { label: r.querySelector('[data-x-label]').value, text: r.querySelector('[data-x-text]').value };
+  });
+  said.textContent = 'Saving…'; said.classList.remove('err');
+  xChain = xChain.then(function () {
+    var w = work('Saving the extra notifications…');
+    return fetch(location.pathname.replace(/[/]?$/, '/') + 'extras', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: items }) })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          if (r.ok) return t;
+          var msg = r.status; try { msg = JSON.parse(t).error || msg; } catch (e) {} throw new Error(msg);
+        });
+      })
+      .then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var n = document.querySelector('.notes'), nn = doc.querySelector('.notes');
+        if (n && nn) n.replaceWith(nn); else if (nn) box.after(nn); else if (n) n.remove();
+        said.textContent = 'Saved'; w.done('Extra notifications saved');
+      })
+      .catch(function (e) { said.textContent = "Couldn't save: " + e.message; said.classList.add('err'); w.fail("Couldn't save the extra notifications", e.message); });
+  });
+}
+document.addEventListener('input', function (e) {
+  if (!e.target.closest('.extras .xrow')) return;
+  var said = document.querySelector('.xsaved'); said.textContent = 'Saving…'; said.classList.remove('err');
+  clearTimeout(xTimer); xTimer = setTimeout(extrasSave, 900);
+});
+document.addEventListener('click', function (e) {
+  var box = e.target.closest('.extras'); if (!box) return;
+  var list = box.querySelector('.xlist'), add = box.querySelector('[data-x-add]');
+  if (e.target.matches('[data-x-add]')) {
+    list.appendChild(box.querySelector('template[data-x-row]').content.cloneNode(true));
+    list.lastElementChild.querySelector('[data-x-label]').focus();
+  } else if (e.target.matches('[data-x-remove]')) {
+    var row = e.target.closest('.xrow'), empty = !row.querySelector('[data-x-label]').value.trim() && !row.querySelector('[data-x-text]').value.trim();
+    row.remove();
+    if (!empty) extrasSave();
+  } else return;
+  add.hidden = list.children.length >= Number(box.dataset.max);
+});
 })();`;
 
-export const previewPage = (title, inner) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+// activity: the address of the bridge's activity.json, for the corner popover (the staff pages only); uuid: the post
+// this page is about (its own re-draw isn't listed: its save says so)
+export const previewPage = (title, inner, { activity, uuid } = {}) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<style>${PREVIEW_CSS}</style></head><body><main>${inner}</main>${sourceLink}<script>${PREVIEW_JS}</script></body></html>`;
+<style>${PREVIEW_CSS}${activity ? ACTIVITY_CSS : ''}</style></head><body><main>${inner}</main>${sourceLink}${activity
+  ? `<div id="activity" class="activity" data-url="${escAttr(activity)}"${uuid ? ` data-uuid="${escAttr(uuid)}"` : ''} role="status" aria-live="polite" hidden></div><script>${ACTIVITY_JS}</script>`
+  : ''}<script>${PREVIEW_JS}</script></body></html>`;
 
 // A notification's buttons: links for "view" ones (a draft's photo page isn't made yet, so it's just named)
 const noteButtons = (n) => (n.actions?.length ? `<span class="buttons">Buttons: ${n.actions.map((a) =>
@@ -662,6 +962,22 @@ function listenPicker(pv, s) {
     (the order of FEATURED_DOMAINS).</div></div>`;
 }
 
+// Draft previews: the extra notifications (pv.custom.extras: [{label, text}]), each sent with a Copy button after the
+// share, for anything else whoever posts needs (a YouTube first comment...); saved as you type
+function extrasEditor(pv, s) {
+  const { EXTRAS_MAX = 10, EXTRA_LABEL_MAX = 60, EXTRA_TEXT_MAX = 2000 } = s;
+  const items = pv.custom?.extras || [];
+  const row = (x = {}) => `<div class="xrow"><input type="text" class="line" data-x-label maxlength="${EXTRA_LABEL_MAX}" spellcheck="true"`
+    + ` placeholder="What it is (e.g. YouTube first comment)" aria-label="What it is" value="${escAttr(x.label || '')}">`
+    + `<textarea data-x-text rows="3" maxlength="${EXTRA_TEXT_MAX}" spellcheck="true" placeholder="The text to copy" aria-label="The text to copy">${esc(x.text || '')}</textarea>`
+    + '<button type="button" class="xremove" data-x-remove>Remove</button></div>';
+  return `<div class="extras" data-max="${EXTRAS_MAX}"><h2>Extra notifications</h2><span class="lsaved xsaved" aria-live="polite"></span>
+    <div class="hint">Anything else to send whoever posts: each comes as its own notification with a Copy button, after the
+    post's other notifications (a YouTube first comment, a comment to pin, a reply…). Saves as you type.</div>
+    <div class="xlist">${items.map(row).join('')}</div><template data-x-row>${row()}</template>
+    <button type="button" class="xadd" data-x-add${items.length >= EXTRAS_MAX ? ' hidden' : ''}>+ Add a notification</button></div>`;
+}
+
 // s: the bridge's settings the cards show (limits, channel ids, tags...), see PREVIEW_SETTINGS there
 // a network's on-screen hook: custom.hooks[network], or an older custom.hook (one text for both); share/content's
 // hookOf is the same (this file imports nothing of the bridge's)
@@ -670,12 +986,15 @@ function hookOf(custom, network) {
   return h && network in h ? h[network] : custom?.hook || '';
 }
 
+// a draft's video copy, made in the background (share/media.mjs's prepareVideo)
+const FIT_STATE = { ready: '; made, ready to share', making: '; being made now, in the background',
+  failed: '; making it ahead failed, so it\'s made when shared' };
 export function renderPreview(pv, s) {
   const { BIG_DROP_TAG, STORY_TAG } = s;
   const post = pv.post;
   const m = pv.media;
   const flags = [
-    m ? `Media: ${m.audiogram ? 'audio clip (rendered from the audio card)' : m.kind === 'image' && m.count > 1 ? `${m.count} images` : m.kind}${m.fixed ? ` (made to fit every network: ${m.fixed})` : ''}` : 'Media: none',
+    m ? `Media: ${m.audiogram ? 'audio clip (rendered from the audio card)' : m.kind === 'image' && m.count > 1 ? `${m.count} images` : m.kind}${m.fixed ? ` (made to fit every network: ${m.fixed}${FIT_STATE[m.fitState] || ''})` : m.fitState === 'checking' ? ' (still being read, in the background: reload in a minute to see whether it needs making to fit)' : ''}` : 'Media: none',
     pv.bigDrop && `${BIG_DROP_TAG}`, pv.asStory && `${STORY_TAG}`,
     pv.listen && !pv.draft && `${words(s.FEATURED_LABEL)}: ${(pv.listen.chosen ? 'picked: ' : '') + (pv.listen.chosen === 'none' ? 'none'
       : pv.listen.chosen ? pv.listen.chosen : pv.listen.auto ? `${pv.listen.auto.name}` : 'none')}`,
@@ -704,22 +1023,24 @@ export function renderPreview(pv, s) {
     email newsletter isn't sent again.</p>
     <div class="nets">${boxes}</div>
     <button type="button" data-share data-confirm="${escAttr(`Share "${post.title || 'this post'}" ${pv.shared ? 'again ' : ''}on {networks} now?`)}"
-      data-done="${escAttr(`Sharing it now. It takes a few minutes; the bridge's notifications come as usual. <a href="../">Back to Shared posts</a>`)}">${pv.shared ? 'Share again now' : 'Share now'}</button><span class="said"></span></div>`;
+      data-done="${escAttr(`Sharing it now. It takes a few minutes; the bridge's notifications come as usual. <a href="../">Back to the Social queue</a>`)}">${pv.shared ? 'Share again now' : 'Share now'}</button><span class="said"></span></div>`;
   const openLink = pv.draft ? pv.ghostPreview : post.url;
   return previewPage(`${pv.draft ? 'Social preview' : 'Preview'}: ${post.title || 'post'}`, `
     <h1>${esc(post.title || '(no title)')}</h1>
     <div class="meta"><span>${esc(pv.at.toLocaleString('en-GB'))}</span>
     ${openLink ? `<span><a href="${escAttr(openLink)}" target="_blank" rel="noopener">Open the post</a></span>` : ''}
-    ${flags.map((f) => `<span>${esc(f)}</span>`).join('')}<span><a href="${pv.draft ? '../' : './'}">${pv.draft ? 'Shared posts' : 'All previews'}</a></span></div>
-    ${banner}${pv.draft && pv.listen ? listenPicker(pv, s) : ''}<div class="grid">${cards}</div>${notes}${again}
-    <details class="log"><summary>Bridge log</summary><pre>${esc(pv.log.join('\n'))}</pre></details>`);
+    ${flags.map((f) => `<span>${esc(f)}</span>`).join('')}<span><a href="${pv.draft ? '../' : './'}">${pv.draft ? 'Social queue' : 'All previews'}</a></span></div>
+    ${banner}${pv.draft && pv.listen ? listenPicker(pv, s) : ''}<div class="grid">${cards}</div>${pv.draft ? extrasEditor(pv, s) : ''}${notes}${again}
+    <details class="log"><summary>Bridge log</summary><pre>${esc(pv.log.map((l, i) => (pv.logAt?.[i] != null
+      ? `${(pv.logAt[i] / 1000).toFixed(1).padStart(5)}s  ` : '') + l).join('\n'))}</pre></details>`,
+  pv.draft && pv.base ? { activity: `${pv.base}/activity.json`, uuid: post.uuid } : {});
 }
 
-// The Shared posts page (/ghost/social-preview/): the site's published posts, newest first, and what the bridge did with
+// The Social queue page (/ghost/social-preview/): the site's published posts, newest first, and what the bridge did with
 // each on every network (posted.json's results; `earlier` for the shares before). Each opens the post's Social preview,
 // which has "Share again now". Above them, on the first page, the scheduled posts and drafts, each opening its Social
 // preview. d: { posts: [{ uuid, title, url, published_at, shared, sharing }], scheduled, drafts: [{ uuid, title,
-// published_at, updated_at }], page, next, dryRun, timeZone }
+// published_at, updated_at }], page, next, dryRun, timeZone, activity (activity.json's address: the corner popover) }
 const DID = { ok: 'posted', manual: 'in the app', error: 'error', 'dry-run': 'dry run' };
 export function sharedPage(d) {
   const when = (t) => esc(new Date(t).toLocaleString('en-GB', { timeZone: d.timeZone, dateStyle: 'medium', timeStyle: 'short' }));
@@ -746,10 +1067,10 @@ export function sharedPage(d) {
     + coming(d.drafts, 'Drafts', (p) => `last edited ${when(p.updated_at)}`);
   const pages = [d.page > 1 && `<a href="?page=${d.page - 1}">Newer posts</a>`, d.next && `<a href="?page=${d.next}">Older posts</a>`]
     .filter(Boolean).join(' · ');
-  return previewPage('Shared posts', `<h1>Shared posts</h1>
+  return previewPage('Social queue', `<h1>Social queue</h1>
     <div class="meta">What the bridge will post and what it posted on each network${d.dryRun ? ' (this bridge is a dry run: it posts nothing)' : ''}.
     Open a post for its Social preview: what a scheduled post or a draft will post, or a published one, to share it again. <a href="boosts/">Boosts</a> (what paid posts cost) · <a href="/ghost/">Ghost Admin</a></div>
     ${ahead}${ahead ? '<h2>Published</h2>' : ''}
     ${items.length ? `<ul class="list">${items.join('')}</ul>` : '<p>No published posts yet.</p>'}
-    ${pages ? `<div class="pages">${pages}</div>` : ''}`);
+    ${pages ? `<div class="pages">${pages}</div>` : ''}`, { activity: d.activity });
 }

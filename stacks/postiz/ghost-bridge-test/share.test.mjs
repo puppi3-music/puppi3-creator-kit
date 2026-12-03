@@ -33,6 +33,11 @@ const fitsAsItIs = async () => ({ streams: [{ index: 0, codec_type: 'video', cod
   r_frame_rate: '30/1', pix_fmt: 'yuv420p' }, { index: 1, codec_type: 'audio', codec_name: 'aac', sample_rate: '48000' }] });
 videoTools.probe = fitsAsItIs;
 const { previewStore, editCustom } = await import('../ghost-bridge/config.mjs');
+const { renderPreview } = await import('../ghost-bridge/pages/preview-render.mjs');
+const { PREVIEW_SETTINGS } = await import('../ghost-bridge/pages/preview-routes.mjs');
+// the Social preview page of a share() (the post as preview-routes passes it)
+const render = (pv) => renderPreview({ post: { title: 'New mix', url: 'https://example.com/new-mix/', status: 'draft' }, at: new Date(), ...pv },
+  PREVIEW_SETTINGS);
 
 // handlePost as a draft preview: { entries (one per network: label, status, caption, why, media), notes (the ntfy
 // notifications it would send), log }
@@ -101,13 +106,13 @@ test('a cover picked for a video: the video goes as it is, and a notification br
   const thumb = 'https://example.com/content/images/thumb.jpg';
   const video = 'https://example.com/content/media/clip.mp4';
   const none = await share(post);
-  assert.deepEqual(none.coverPick, { video: true, chosen: '', options: [post.feature_image, thumb] },
+  assert.deepEqual(none.coverPick, { video: true, chosen: { instagram: '', tiktok: '' }, options: [post.feature_image, thumb], uploads: [] },
     'the feature image once (a bigger size of the same picture), the video\'s thumbnail, no bookmark icons');
   assert.equal(none.notes.some((n) => n.title.startsWith('🖼️')), false, 'no cover picked: no cover notification');
   await editCustom('p1', (m) => { m.cover = thumb; });
   try {
     const { byLabel, coverPick, notes } = await share(post);
-    assert.equal(coverPick.chosen, thumb);
+    assert.deepEqual(coverPick.chosen, { instagram: thumb, tiktok: thumb }, 'an older single cover counts for both');
     for (const label of ['instagram-standalone', 'tiktok']) {
       assert.deepEqual(byLabel[label].media, [{ kind: 'video', url: video, src: video, cover: thumb }], label);
     }
@@ -124,6 +129,66 @@ test('a cover picked for a video: the video goes as it is, and a notification br
     assert.doesNotMatch(story.notes.find((n) => n.title.startsWith('🖼️')).message, /Instagram/);
   } finally {
     await editCustom('p1', (m) => { delete m.cover; });
+  }
+});
+
+test('the Reel and the TikTok each have their own cover, and pictures uploaded stay to pick again on either', async () => {
+  const post = { html: '<video src="/content/media/clip.mp4" poster="/content/images/thumb.jpg"></video>', tags: tags('#AutoPost') };
+  const thumb = 'https://example.com/content/images/thumb.jpg';
+  const mine = 'https://example.com/content/images/2026/12/my-cover.jpg';
+  const video = 'https://example.com/content/media/clip.mp4';
+  // uploaded for TikTok, then the post's own thumbnail picked for it; Instagram's own is the upload
+  await editCustom('p1', (m) => { m.coverUploads = [mine]; m.covers = { instagram: mine, tiktok: thumb }; });
+  try {
+    const pv = await share(post);
+    assert.deepEqual(pv.coverPick, { video: true, chosen: { instagram: mine, tiktok: thumb }, options: [thumb, mine], uploads: [mine] });
+    assert.equal(pv.byLabel['instagram-standalone'].media[0].cover, mine);
+    assert.equal(pv.byLabel.tiktok.media[0].cover, thumb);
+    const html = render(pv);
+    const pickedOn = (net) => [...html.matchAll(new RegExp(`data-cover="${net}" value="([^"]*)" checked`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(pickedOn('instagram'), [mine], 'Instagram\'s pick on its card only');
+    assert.deepEqual(pickedOn('tiktok'), [thumb], 'TikTok\'s on its own');
+    assert.equal(html.match(/data-cover="tiktok" value=/g).length, 3, 'first frame, the thumbnail and the upload, on each card');
+    // one notification per picture, each naming its network
+    const covers = pv.notes.filter((n) => n.title.startsWith('🖼️'));
+    assert.deepEqual(covers.map((n) => [n.title, n.attach]), [['🖼️ Instagram cover for "New mix"', mine], ['🖼️ TikTok cover for "New mix"', thumb]]);
+    assert.doesNotMatch(covers[0].message, /TikTok/);
+    // the same picture for both: one notification, as before
+    await editCustom('p1', (m) => { m.covers = { instagram: thumb, tiktok: thumb }; });
+    const same = (await share(post)).notes.filter((n) => n.title.startsWith('🖼️'));
+    assert.deepEqual(same.map((n) => n.title), ['🖼️ Cover for "New mix"']);
+    // only TikTok's picked: Instagram's Reel keeps its first frame
+    await editCustom('p1', (m) => { m.covers = { tiktok: thumb }; });
+    const one = await share(post);
+    assert.equal(one.byLabel['instagram-standalone'].media[0].cover, undefined);
+    assert.deepEqual(one.byLabel['instagram-standalone'].media[0], { kind: 'video', url: video, src: video });
+  } finally {
+    await editCustom('p1', (m) => { delete m.covers; delete m.coverUploads; });
+  }
+});
+
+test('extra notifications: each sent last with a Copy button, on a full share only', async () => {
+  const comment = 'Tracklist:\n00:00 Intro\n03:12 Next one';
+  await editCustom('p1', (m) => { m.extras = [{ label: 'YouTube first comment', text: comment }, { label: 'Empty', text: '' }]; });
+  try {
+    const pv = await share({ html: '<p>Out now.</p>' });
+    const x = pv.notes.filter((n) => n.title.startsWith('📋'));
+    assert.deepEqual(x.map((n) => n.title), ['📋 YouTube first comment for "New mix"'], 'an empty one isn\'t sent');
+    assert.equal(x[0].message, comment);
+    assert.deepEqual(x[0].actions, [{ action: 'copy', label: 'Copy', value: comment, clear: false }]);
+    assert.equal(pv.notes.at(-1), x[0], 'after the others');
+    const html = render(pv);
+    assert.match(html, /<h2>Extra notifications<\/h2>/);
+    assert.match(html, /value="YouTube first comment"/);
+    // shared again with only some networks ticked: already sent the first time
+    const again = { draft: true, log: [], entries: [], notes: [] };
+    await previewStore.run(again, () => handlePost({ id: 'p1', status: 'published', visibility: 'public', url: 'https://example.com/new-mix/',
+      title: 'New mix', html: '<p>Out now.</p>' }, { again: true, only: ['bluesky'] }));
+    assert.equal(again.notes.some((n) => n.title.startsWith('📋')), false);
+    assert.match(upNextNotes({ channels: [], routing: {}, custom: { extras: [{ label: 'YouTube first comment', text: 'x' }] } }),
+      /Extra notifications: YouTube first comment/);
+  } finally {
+    await editCustom('p1', (m) => { delete m.extras; });
   }
 });
 
@@ -208,8 +273,11 @@ test('the Story caption set on the Social preview: in the reminders for a Story 
     // #story by hand: on the card and in its reminder, to copy
     const byHand = await share({ html: '<video src="/v.mp4"></video>', tags: tags('#story') });
     assert.equal(byHand.byLabel['instagram-standalone:story'].caption, 'Out now, link in bio');
+    const card = render(byHand);
+    assert.match(card, /Caption: "<span data-story-cap-line>Out now, link in bio<\/span>"/, 'the card shows it (it said "No caption")');
+    assert.match(card, /data-story-cap-over>Out now, link in bio</, 'on the Story, as you\'d add it');
     const ig = byHand.notes.find((n) => n.title.includes('Instagram'));
-    assert.match(ig.message, /Add its caption with Aa[^]*Caption:\nOut now, link in bio/);
+    assert.match(ig.message, /Paste its caption in Add a caption[^]*Caption:\nOut now, link in bio/);
     assert.ok(ig.actions.some((a) => a.label === 'Copy caption' && a.value === 'Out now, link in bio'));
     // #bigdrop's own Story reminder: the sticker's buttons first, then the caption's
     const big = await share({ html: '<video src="/v.mp4"></video>', tags: tags('#bigdrop', '#autopost') });
@@ -220,6 +288,7 @@ test('the Story caption set on the Social preview: in the reminders for a Story 
     const auto = await share({ html: '<video src="/v.mp4"></video>', tags: tags('#story', '#autopost') });
     assert.equal(auto.byLabel['instagram-standalone:story'].status, 'auto');
     assert.equal(auto.byLabel['instagram-standalone:story'].caption, '');
+    assert.match(render(auto), /No caption\./);
     // the feed posts keep their own captions
     assert.equal(auto.byLabel.bluesky.caption, 'New mix\n\nhttps://example.com/b/new-mix');
   } finally {

@@ -388,6 +388,13 @@ function fitLines(identifier, { title, text, url, listen, campaign, custom = fal
 }
 
 // a network's on-screen hook (instagram|tiktok): custom.hooks[network], or an older custom.hook (one text for both)
+// A network's Reel/TikTok cover: custom.covers[network] (user asked: each its own, 2026-12-03), or an older
+// custom.cover (one picture for both)
+export function coverOf(custom, network) {
+  const c = custom?.covers;
+  return c && network in c ? c[network] : custom?.cover || '';
+}
+
 export function hookOf(custom, network) {
   const h = custom?.hooks;
   return h && network in h ? h[network] : custom?.hook || '';

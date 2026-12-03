@@ -75,7 +75,7 @@ test("#bigdrop's Story by hand, shared: a new time moves its reminder, \"With th
   const [item] = await kept();
   assert.equal(item.at, later);
   assert.equal((item.msg.message.match(/⏰/g) || []).length, 1, 'one time line, the new one');
-  assert.equal((await loadState()).p1.storyAt, new Date(later).toISOString(), 'the Shared posts page says the new time');
+  assert.equal((await loadState()).p1.storyAt, new Date(later).toISOString(), 'the Social queue page says the new time');
 
   assert.equal((await moveTo(null)).status, 200);
   assert.deepEqual(await kept(), []);
@@ -153,11 +153,11 @@ test('its Story went out already: the time is saved for sharing again, nothing m
 });
 
 // (not a Story: the Social preview's cover upload, which shares this file's preview harness)
-test('a cover of your own: uploaded to Ghost\'s images, picked, and shown among the cover choices', async () => {
+test('a cover of your own: uploaded to Ghost\'s images, picked, and shown among the cover choices; each save answers with the page', async () => {
   const send = (type, bytes, name) => {
     const req = Readable.from([bytes]);
     Object.assign(req, { method: 'POST', url: `/ghost/social-preview/${UUID}/cover-upload`, headers: { cookie: 'ghost-admin-api-session=s1',
-      origin: 'https://example.com', 'content-type': type, 'x-file-name': encodeURIComponent(name) } });
+      origin: 'https://example.com', 'content-type': type, 'x-file-name': encodeURIComponent(name), 'x-network': 'instagram' } });
     const res = { status: 0, body: '', writeHead(code) { this.status = code; return this; }, end(b = '') { this.body = String(b); return this; } };
     return serveDraftPreview(req, res, req.url, { sharing: new Set(), share: async () => {} }).then(() => res);
   };
@@ -167,13 +167,36 @@ test('a cover of your own: uploaded to Ghost\'s images, picked, and shown among 
   assert.deepEqual(web.calls(`${GHOST}/ghost/api/admin/images/upload/`), []);
   const res = await send('image/jpeg', Buffer.from([0xff, 0xd8, 0xff]), 'My cover.JPG');
   assert.equal(res.status, 200, res.body);
-  assert.equal(JSON.parse(res.body).src, mine);
+  const picked = new RegExp(`<label class="cover on"[^>]*><input type="radio"[^>]*data-cover="instagram" value="${mine.replace(/[.]/g, '\\.')}" checked`);
+  assert.match(res.body, picked, 'the answer is the page re-rendered, the upload picked (the page swaps its cover cards from it)');
   assert.equal(web.calls(`${GHOST}/ghost/api/admin/images/upload/`)[0].method, 'POST');
-  let saved; await editCustom('p1', (m) => { saved = m.cover; });
-  assert.equal(saved, mine, 'saved as the cover');
+  let saved; await editCustom('p1', (m) => { saved = m.covers; });
+  assert.deepEqual(saved, { instagram: mine }, 'saved as the Reel\'s cover only');
   const page = (await ask('GET', `/ghost/social-preview/${UUID}/`)).body;
-  assert.match(page, new RegExp(`<label class="cover on"[^>]*><input type="radio"[^>]*value="${mine.replace(/[.]/g, '\\.')}" checked`), 'the upload shows, picked');
+  assert.match(page, picked, 'the upload shows, picked');
   assert.match(page, /data-cover-upload/, 'and the Upload tile is there');
+  // the first frame picked after it: the upload stays to pick again (it went when it wasn't picked)
+  const pick = await ask('POST', `/ghost/social-preview/${UUID}/cover`, { network: 'instagram', src: '' });
+  assert.equal(pick.status, 200);
+  assert.doesNotMatch(pick.body, picked, 'a pick answers with the page too, re-rendered with it');
+  assert.equal((await ask('POST', `/ghost/social-preview/${UUID}/cover`, { src: '' })).status, 400, 'a network is needed');
+  const after1 = (await ask('GET', `/ghost/social-preview/${UUID}/`)).body;
+  assert.match(after1, new RegExp(`<label class="cover"[^>]*><input type="radio"[^>]*data-cover="instagram" value="${mine.replace(/[.]/g, '\\.')}">`), 'still there, not picked');
   web.on(`${GHOST}/ghost/api/admin/images/upload/`, { status: 413, body: { errors: [{ message: 'File is too large.' }] } });
   assert.equal((await send('image/png', Buffer.from([1]), 'x.png')).status, 502, 'Ghost refusing it says so');
+});
+
+// (not a Story either: the Social preview's extra notifications, saved all together)
+test('extra notifications: saved in order, empty ones dropped, too long refused, the page\'s notifications re-rendered', async () => {
+  const url = `/ghost/social-preview/${UUID}/extras`;
+  const res = await ask('POST', url, { items: [{ label: ' YouTube  first comment ', text: 'Tracklist\r\n00:00 Intro' }, { label: '', text: '  ' }] });
+  assert.equal(res.status, 200, res.body);
+  assert.match(res.body, /📋 YouTube first comment for/, 'the answer is the page, with its notification');
+  let saved; await editCustom('p1', (m) => { saved = m.extras; });
+  assert.deepEqual(saved, [{ label: 'YouTube first comment', text: 'Tracklist\n00:00 Intro' }]);
+  assert.equal((await ask('POST', url, { items: [{ label: 'x', text: 'y'.repeat(2001) }] })).status, 400);
+  assert.equal((await ask('POST', url, { items: Array.from({ length: 11 }, () => ({ label: 'x', text: 'y' })) })).status, 400);
+  assert.equal((await ask('POST', url, { items: [] })).status, 200);
+  await editCustom('p1', (m) => { saved = m.extras; });
+  assert.equal(saved, undefined, 'none left: removed');
 });

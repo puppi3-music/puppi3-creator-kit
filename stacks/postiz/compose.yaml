@@ -152,6 +152,7 @@ services:
       CAMPAIGN_TAG: "${CAMPAIGN_TAG:-#campaign-}"  # internal tag #campaign-<name>: that post's links get the long form with &utm_campaign=<name>
       EXCERPT_TAG: "${EXCERPT_TAG:-#useexcerpt}"  # internal tag: use the post's Excerpt (plus your hashtags) as the social text
       SHARE_VIDEO: "${SHARE_VIDEO:-true}"  # share a Ghost-hosted .mp4 (video card) instead of the feature image
+      VIDEO_PREP_MINUTES: "${VIDEO_PREP_MINUTES:-5}"  # how often drafts' and scheduled posts' videos are made to fit every network ahead, in the background (0 = only when shared)
       GALLERY: "${GALLERY:-true}"  # also share gallery card images (Bluesky grid of 4, Threads/Instagram carousel, TikTok photos)
       MAX_IMAGES: "${MAX_IMAGES:-10}"  # at most this many images per post (feature image + gallery)
       FEATURED_DOMAINS: "${FEATURED_DOMAINS:-youtube.com,youtu.be,vimeo.com,soundcloud.com,on.soundcloud.com,mixcloud.com,open.spotify.com,podcasts.apple.com,music.apple.com,bandcamp.com,twitch.tv}"  # the featured link's services: an earlier one wins; none = off

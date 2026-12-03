@@ -17,6 +17,9 @@ const NTFY_MESSAGE_MAX = 4000;
 // A pause after a Story notification, so it reaches the phone before the ones after it
 // (sent in order, but not always delivered in order). Seconds, 0 = none.
 export const STORY_GAP_MS = Math.max(0, Number(env.NTFY_STORY_GAP ?? 2) || 0) * 1000;
+// Does a notification go out now (not a draft Social preview, nor a dry run unless DRY_RUN_NTFY)? Only then is
+// there a phone to wait for: a preview redrawn for each pick didn't sleep STORY_GAP_MS for nothing
+export const ntfySends = () => !!NTFY_URL && (!isDry() || (DRY_RUN && DRY_RUN_NTFY && !previewStore.getStore()?.draft));
 export function fitMessage(text, more = '') {
   if (Buffer.byteLength(text) <= NTFY_MESSAGE_MAX) return text;
   const room = NTFY_MESSAGE_MAX - Buffer.byteLength(`…${more}`);
@@ -156,7 +159,7 @@ export async function notifyBigDrop({ title, url, listen, campaign, stickerUrl, 
       ? ', then tap "Customize sticker text" and paste its text (tap "Copy sticker text")' : ''}.`
       : text ? '2. In Instagram: + → Story, pick it, and add its text with Aa (tap "Copy sticker text").'
       : '2. In Instagram: + → Story, and pick it.',
-    caption ? '3. Add its caption with Aa (tap "Copy caption"), and post the Story.' : '3. Post the Story.',
+    caption ? '3. Paste its caption in Add a caption (tap "Copy caption"), and post the Story.' : '3. Post the Story.',
   ];
   if (linked) lines.push('', `Sticker link:\n${link}`);
   if (text) lines.push('', `Sticker text:\n${text}`);
@@ -183,11 +186,11 @@ export async function notifyBigDrop({ title, url, listen, campaign, stickerUrl, 
 }
 
 // "Finish it yourself" notification - one per platform (Instagram / TikTok)
-// A Reel/TikTok cover picked on the Social preview (custom.cover): neither API takes a cover image through Postiz, so
+// A Reel/TikTok cover picked on the Social preview (content's coverOf; only: the network it's for, when each has its own): neither API takes a cover image through Postiz, so
 // it comes as its own notification, attached, for you to set in the app. on: [{ platform, auto }] where it's going:
 // a posted Reel's cover can be changed after (Edit -> Edit cover); TikTok's only while you finish it in the app (in
 // your inbox with TIKTOK_METHOD=UPLOAD, or posting it yourself)
-export async function notifyCover({ title, cover, on }) {
+export async function notifyCover({ title, cover, on, only = '' }) {
   const steps = on.map(({ platform, auto }) => (platform === 'Instagram'
     ? (auto ? '- Instagram: once the Reel is up, open it, tap ⋯ → Edit → Edit cover → Add from camera roll, and pick it.'
       : '- Instagram: when you post the Reel, tap Edit cover → Add from camera roll, and pick it.')
@@ -196,7 +199,7 @@ export async function notifyCover({ title, cover, on }) {
   if (!steps.length) return false;
   const ext = (/\.(jpe?g|png|webp|gif)(\?|$)/i.exec(cover)?.[1] || 'jpg').toLowerCase();
   return notify({
-    title: `🖼️ Cover for "${title}"`,
+    title: `🖼️ ${only ? `${only} cover` : 'Cover'} for "${title}"`,
     message: ['1. Save the attached picture: tap ⋯ → Save file.', '2. Set it as the cover:', ...steps].join('\n'),
     tags: ['frame_with_picture'],
     priority: 3,
@@ -221,6 +224,23 @@ export async function notifyHook({ title, on }) {
       tags: ['speech_balloon'],
       priority: 3,
       actions: [{ action: 'copy', label: 'Copy hook', value: hook, clear: false }],
+    })) || sent;
+  }
+  return sent;
+}
+
+// The extra notifications set on the Social preview (custom.extras: [{label, text}]): anything else the editor wants
+// whoever posts to have (a YouTube first comment, a reply to pin...), each its own with a Copy button
+export async function notifyExtras({ title, extras }) {
+  let sent = false;
+  for (const { label, text } of extras) {
+    if (!text) continue;
+    sent = (await notify({
+      title: `📋 ${label || 'Note'} for "${title}"`,
+      message: text,
+      tags: ['clipboard'],
+      priority: 3,
+      actions: [{ action: 'copy', label: 'Copy', value: text, clear: false }],
     })) || sent;
   }
   return sent;
@@ -254,7 +274,7 @@ export async function notifyManual({ platform, title, url, listen, campaign, sti
     kind === 'video'
       ? `2. Add your @tags${isIG && story ? ' (mention stickers work here)' : ''} - it already has sound.`
       : `2. Add your @tags and music${isIG && story ? ' (stickers work here)' : ''}.`,
-    story && isIG ? (caption ? '3. Add its caption with Aa (tap "Copy caption"), and post the Story.' : '3. Post the Story.')
+    story && isIG ? (caption ? '3. Paste its caption in Add a caption (tap "Copy caption"), and post the Story.' : '3. Post the Story.')
       : '3. Paste the caption (tap "Copy caption") and post.',
   ];
   if (drafted) lines.push('', `${isIG ? 'An' : 'A'} ${platform} draft is in Postiz too${DRAFT_TAG ? ` (tagged "${DRAFT_TAG}")` : ''} - keep it as your record, or post it from Postiz if it needs nothing.`);

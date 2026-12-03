@@ -12,8 +12,9 @@ exports, import rules); keep it current when files or exports change (pre-commit
 | `stats/` | Every number the bridge collects and serves (own CLAUDE.md) |
 | `pages/` | The preview pages: dry-run previews, the draft Social preview and its saves, the "All N photos" pages (`preview-routes.mjs`); `preview-render.mjs` only renders them, from what the bridge collected and the settings it passes in. What they show: `share/CLAUDE.md` |
 
-- 23 modules in folders by purpose. Top level: `ghost-bridge.mjs` (start-up, routes, webhook), `config.mjs` (settings,
-  log, posted/custom.json), `services.mjs` (Postiz API + alerts, its db, Ghost Admin API); `share/` (share =
+- 24 modules in folders by purpose. Top level: `ghost-bridge.mjs` (start-up, routes, webhook), `config.mjs` (settings,
+  log, posted/custom.json), `services.mjs` (Postiz API + alerts, its db, Ghost Admin API), `activity.mjs` (what it's
+  busy with, for the pages' corner popover: `share/CLAUDE.md`, Social queue); `share/` (share =
   handlePost + upNextDoc, content = post + captions, media = `IMAGE_RULES`, ntfy, pfp = seasonal profile pictures,
   weekly = the weekly summary), `pages/` (preview-render draws, preview-routes = dry-run/photo/draft pages), `stats/`
   (stats = startStats + routes, history = posts over time + helpers, performance, timing, post, store, instagram,
@@ -23,7 +24,7 @@ exports, import rules); keep it current when files or exports change (pre-commit
   another doesn't export) and the map (`.githooks/bridge-check.mjs`).
 - SIGTERM exits at once, or after a share in progress (compose's `stop_grace_period: 5m`).
 - The webhook: fails closed without `GHOST_WEBHOOK_SECRET` (compose requires it too), bodies >8 MB get 413. Ghost sends `post.published` only on the move to published, never for edits; a republish sends it
-  again, but `posted.json` stops a repeat (the Shared posts page's "Share again now" goes past it: `share/CLAUDE.md`), and one that arrives while that post is still being shared is skipped
+  again, but `posted.json` stops a repeat (the Social queue page's "Share again now" goes past it: `share/CLAUDE.md`), and one that arrives while that post is still being shared is skipped
   (`sharing`); shares at the same time each add their own entry, one write at a time. `X-Ghost-Signature` is
   `sha256=<hex>, t=<ms>`, hex = HMAC-SHA256(secret, rawBody + t), refused more than 10 minutes off. Ghost takes only
   .mp4/.webm/.ogv video and .mp3/.wav/.ogg/.m4a audio, and converts nothing.
