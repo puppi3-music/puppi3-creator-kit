@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     user: 1002:1003
     ports:
-      - 8900:2368
+      - 127.0.0.1:8900:2368   # the server itself only (health checks): visitors come through Traefik
     # Tinybird tokens, written by tb-setup (see tinybird/setup.sh)
     env_file:
       - path: ./tinybird/tokens.env
@@ -65,7 +65,7 @@ services:
     image: ghost/traffic-analytics:1.0.336
     restart: unless-stopped
     ports:
-      - 8901:3000
+      - 127.0.0.1:8901:3000   # the server itself only: page hits come through Traefik
     env_file:
       - path: ./tinybird/tokens.env
         required: false

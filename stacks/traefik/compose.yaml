@@ -57,7 +57,7 @@ services:
     ports:
       - 80:80
       - 443:443
-      - 28030:8080
+      # No dashboard port: the dashboard is at traefik.<LAN_DOMAIN>, behind lan-only (a port would skip it)
     environment:
       - CLOUDFLARE_DNS_API_TOKEN=${CLOUDFLARE_DNS_API_TOKEN}
       # The site's values for dynamic/*.yml, which are Go templates (instances/CLAUDE.md); empty = the templates'
