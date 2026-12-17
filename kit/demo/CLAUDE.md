@@ -4,7 +4,7 @@ The README's screenshots (`kit/docs/images/*.webp`). The README only says the sh
 scripts are for contributors (`CONTRIBUTING.md`). The rest of the kit: `kit/CLAUDE.md` (`local-site.sh`, which
 this shares with `kit/test.sh`).
 
-- `demo.sh [--keep]`: takes them from a throwaway demo site (`kit/local-site.sh`, like test.sh; `kit/sites/demo`:
+- `demo.sh [--keep | --clean]` (`--clean`: its images and the build cache too, `kit/CLAUDE.md`): takes them from a throwaway demo site (`kit/local-site.sh`, like test.sh; `kit/sites/demo`:
   demo.test, "Night Owl Radio", `ID_PREFIX=demo`, `NETWORKS=ghost`), removed after. Everything in it is made up: posts
   with pictures drawn by ffmpeg's `gradients` and a cover (`content.py`; Ghost's own sample post deleted, its picture
   is on Ghost's servers), 64 members (CSV import with `created_at`), music links, a live stream (ffmpeg), and a month

@@ -21,7 +21,7 @@ would skip the services).
   hit; `kit/monitoring/compose.yaml` has its own; not in the stacks, where it would recreate the NAS's Ghost).
 - Host ports: only Traefik's web ports (`HTTP_PORT`, `HTTPS_PORT`) and TinyIce's (`LIVE_PORT`, on `LIVE_BIND` when
   set: that port is all of TinyIce, admin sign-in too, over plain http; the Setup guide's Live says to firewall it),
-  each `!override`; Ghost's 8900, traffic-analytics' 8901 and Traefik's dashboard port are `!reset` (on a rented
+  each `!override`; Ghost's 8900 and traffic-analytics' 8901 (127.0.0.1 only in the stack) are `!reset` (on a rented
   server they'd skip Traefik, Cloudflare-only and its firewall: the dashboard is at `traefik.<LAN_DOMAIN>`).
 - The bridge is the published image with its code inside (`BRIDGE_IMAGE`, which kit.sh sets to
   `ghcr.io/puppi3-music/puppi3-creator-kit/ghost-bridge:<kit/VERSION>`, `KIT_BRIDGE_IMAGE` for another;

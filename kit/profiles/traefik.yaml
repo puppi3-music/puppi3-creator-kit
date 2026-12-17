@@ -19,3 +19,5 @@ services:
       HTTPS_REDIRECT: ${HTTPS_REDIRECT:-true}
     volumes:
       - ./plugins-local:/plugins-local:ro
+  docker-proxy:
+    logging: *logs

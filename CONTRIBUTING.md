@@ -64,9 +64,11 @@ next to what you change, and keep it true in the same change.
 into WSL's own folders, not `/mnt/c`, and Docker Desktop's WSL integration on). They need Docker, ports 80, 443 and
 8222 free (`LIVE_PORT=<another>` moves the stream's), Python 3, ffmpeg (and cwebp for the demo), and the browser:
 `npm install` and `npx playwright install --with-deps chromium` in `kit/theme-test/`. Each says what's missing. On
-Linux, setup asks for sudo once (each container's folders get their owners). The Kubernetes test (`k8s/test/test.sh`)
-runs only on a Mac with Docker Desktop for now; making it run on Linux too is a welcome change. It leaves
-`k8s/images/built.env` naming its cluster's registry: delete it before using `k8s/up.sh` on a real cluster.
+Linux, setup asks for sudo once (each container's folders get their owners). The images a run pulls or builds stay,
+so the next run is quicker: `--clean` removes them too, with Docker's build cache (all of it: Docker can't tell the
+kit's apart). The Kubernetes test (`k8s/test/test.sh`) runs only on a Mac with Docker Desktop for now; making it run
+on Linux too is a welcome change. It leaves `k8s/images/built.env` naming its cluster's registry: delete it before
+using `k8s/up.sh` on a real cluster.
 
 None of them touch a real site, cluster or cloud account. What only a real cloud can show (its permissions, load
 balancer, database network) is for whoever runs one: say what you tried.

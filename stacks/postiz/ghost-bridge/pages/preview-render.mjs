@@ -177,19 +177,23 @@ function previewCard(e, pv, s) {
   const own = pv.custom?.[key] || '';
   const auto = (typeof pv.autoText === 'string' ? pv.autoText : pv.autoText?.[key]) || ''; // a string in older saved previews
   // Draft previews, a Story posted by hand (e.stickerAuto set): its sticker, on or off (e.stickerPicked), its link
-  // (e.stickerChosen: '' automatic, 'none' or an address) and its text
+  // (e.stickerChosen: '' automatic, 'none' or an address) and its text. The link offers what the Listen link does
+  // (every link in the post, pv.listen.links) and the post itself, picked apart from it (user asked, 2026-12-11)
   const chosen = e.stickerChosen || '';
-  const otherLink = !!chosen && chosen !== 'none';
+  const stickerLinks = [...(pv.listen?.links || []).map((l) => ({ url: l.url, label: `${l.name}: ${l.url}` })),
+    ...(e.stickerPost ? [{ url: e.stickerPost, label: `The post: ${e.stickerPost}` }] : [])];
+  const otherLink = !!chosen && chosen !== 'none' && !stickerLinks.some((l) => l.url === chosen);
   const linkOpt = (value, label, on) => `<option value="${escAttr(value)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
   const stickerEditor = !pv.draft || !story || !('stickerAuto' in e) ? ''
     : `<div class="editor"><label class="toggle"><input type="checkbox" data-sticker-on${e.stickerPicked ? ' checked' : ''}> Sticker</label>`
       + `<span class="lsaved ssaved" aria-live="polite"></span><div class="box"${e.stickerPicked ? '' : ' hidden'}>`
       + `<label for="sticker-link">Sticker link</label><select id="sticker-link" data-sticker-link>`
-      + linkOpt('', `Automatic: ${e.stickerAuto}`, !chosen) + linkOpt('none', 'No link: text only', chosen === 'none')
+      + linkOpt('', `Automatic: ${e.stickerAuto}`, !chosen) + stickerLinks.map((l) => linkOpt(l.url, l.label, l.url === chosen)).join('')
+      + linkOpt('none', 'No link: text only', chosen === 'none')
       + linkOpt('other', 'Another address…', otherLink) + `</select>`
       + `<input type="url" data-sticker-other placeholder="https://…" value="${escAttr(otherLink ? chosen : '')}"${otherLink ? '' : ' hidden'}>`
-      + `<div class="hint">Automatic is the ${esc(words(s.FEATURED_LABEL))} above, else the post. An address on the site is`
-      + ` tagged for Instagram like the post's.</div>`
+      + `<div class="hint">Its own pick, apart from the ${esc(words(s.FEATURED_LABEL))} above: Automatic follows that, else the post.`
+      + ` An address on the site is tagged for Instagram like the post's.</div>`
       + `<label for="sticker-text">Sticker text</label>`
       + `<input id="sticker-text" data-sticker maxlength="${STICKER_TEXT_MAX}" value="${escAttr(e.stickerText || '')}"`
       + ` placeholder="${escAttr(e.stickerUrl ? shortUrl(e.stickerUrl) : 'what it says')}">`
@@ -204,7 +208,7 @@ function previewCard(e, pv, s) {
   const localAt = local(e.storyAt) || local(e.postAt);
   const timeEditor = !pv.draft || !story ? ''
     : `<div class="editor"><label class="toggle" for="story-at">Post the Story at</label>`
-      + `<input id="story-at" type="datetime-local" data-story-at value="${escAttr(localAt)}">`
+      + `<input id="story-at" type="datetime-local" data-story-at data-tz="${escAttr(tz)}" value="${escAttr(localAt)}">`
       + `${e.storyAt ? ' <button type="button" class="linkish" data-story-now>With the post</button>' : ''}`
       + `<span class="lsaved tsaved" aria-live="polite"></span>`
       + `<div class="hint">${esc(tz)} time. ${e.storyAt ? '' : e.postAt ? 'The same time as the post in Ghost, until you change it. '
@@ -690,10 +694,22 @@ document.addEventListener('click', function (e) {
 });
 // The Story's time: saved (and the page reloaded) only once you're done with it, so a change part-way through
 // doesn't close the date picker: 3 s after the last change while the box isn't in use, when you leave it, or on Enter
-var storyAt = document.querySelector('[data-story-at]'), storyWait = null;
-function saveStoryAt() {
+var storyAt = document.querySelector('[data-story-at]'), storyWait = null, storyFill = '';
+// An empty box (a draft with no time: the Story goes with the post) opens on today (user asked, 2026-12-11), in the
+// site's time zone, at the next quarter hour; left as it was, it empties again and nothing is saved
+function storyToday() {
+  var t = new Date(Math.ceil(Date.now() / 900000) * 900000);
+  try {
+    return t.toLocaleString('sv-SE', { timeZone: storyAt.dataset.tz || undefined, year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(' ', 'T').slice(0, 16);
+  } catch (e) { return ''; }
+}
+function saveStoryAt(enter) {
   clearTimeout(storyWait);
-  if (!storyAt || storyAt.value === storyAt.defaultValue) return;
+  if (!storyAt) return;
+  if (storyFill && storyAt.value === storyFill && !enter) { storyAt.value = ''; storyFill = ''; return; }
+  storyFill = '';
+  if (storyAt.value === storyAt.defaultValue) return;
   saveMore('story-at', { at: storyAt.value }, document.querySelector('.tsaved'));
 }
 function storyAtLater() {
@@ -704,12 +720,16 @@ if (storyAt) {
   var said = document.querySelector('.tsaved');
   ['input', 'change'].forEach(function (ev) {
     storyAt.addEventListener(ev, function () {
+      storyFill = '';
       if (said && storyAt.value !== storyAt.defaultValue) { said.textContent = 'Saves when you click away (or press Enter)'; said.classList.remove('err'); }
       storyAtLater();
     });
   });
-  storyAt.addEventListener('blur', saveStoryAt);
-  storyAt.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveStoryAt(); } });
+  storyAt.addEventListener('focus', function () {
+    if (!storyAt.value && (storyFill = storyToday())) { storyAt.value = storyFill; storyAt.min = storyFill.slice(0, 10) + 'T00:00'; }
+  });
+  storyAt.addEventListener('blur', function () { saveStoryAt(false); });
+  storyAt.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveStoryAt(true); } });
 }
 // Share again now (a published post): on the networks ticked, asking once and naming them; the share itself takes minutes
 document.addEventListener('click', function (e) {

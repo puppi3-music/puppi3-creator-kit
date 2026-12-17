@@ -3,6 +3,7 @@
 # a throwaway site (kit/sites/kit-test,
 # kit.test, ID_PREFIX kittest) with kit/setup.sh, starts it with kit/kit.sh, checks it end to end, and removes it.
 #   kit/test.sh           (--keep: leave the site running afterwards; kit/kit.sh kit/sites/kit-test down -v removes it)
+#                         (--clean: also remove its images, the ones the run pulled or built, and Docker's build cache)
 # Needs ports 80, 443 and 8222 free (LIVE_PORT=<another> for the stream's, e.g. beside the k3d test cluster), ffmpeg,
 # python3, and kit/theme-test's npm install and Playwright's Chromium (kit/local-site.sh checks them all).
 # Checks:
@@ -26,7 +27,10 @@ set -uo pipefail
 KIT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$KIT")"
 S="$KIT/sites/kit-test"
-KEEP=0; [ "${1:-}" = --keep ] && KEEP=1
+P=kittest  # its Compose project (ID_PREFIX)
+KEEP=0 CLEAN=0
+for a in "$@"; do case $a in --keep) KEEP=1 ;; --clean) CLEAN=1 ;;
+    *) echo "usage: kit/test.sh [--keep | --clean]" >&2; exit 2 ;; esac; done
 SP="${TMPDIR:-/tmp}/kit-test.$$"
 
 fails=0
@@ -46,16 +50,25 @@ code() { curl "${R[@]}" -o /dev/null -w '%{http_code}' "$@"; }
 kit() { "$KIT/kit.sh" "$S" "$@"; }
 profile() { sedi "s|^$1=.*|$1=$2|" "$S/site.env"; }
 bridge() { docker exec postiz-ghost-bridge wget -qO- "http://localhost:8080$1"; }
-wait_for() { local what=$1 n=$2; shift 2; for _ in $(seq 1 "$n"); do "$@" && return 0; sleep 2; done; fail "$what (gave up waiting)"; return 1; }
+wait_for() { local what=$1 n=$2 i; shift 2; for i in $(seq 1 "$n"); do "$@" && return 0
+    [ "$i" = 1 ] && echo "     waiting: $what (up to $((n * 2))s)"; sleep 2; done; fail "$what (gave up waiting)"; return 1; }
+# kit up's output into a log, and as it goes the lines that say where it is (each image pulled, container started or
+# healthy, kit.sh's own notes, errors), with the time since $T0; Compose's layer-by-layer lines stay in the log
+progress() { tee "$1" | while IFS= read -r l; do
+    case "$l" in *" Image "*" Pull"*|*" Container "*" Started"*|*" Container "*" Healthy"*|kit.sh:*|*rror*) ;; *) continue ;; esac
+    t=$((SECONDS - T0)); printf '     %d:%02d  %s\n' $((t / 60)) $((t % 60)) "$(sed 's/^ *//; s/ *$//' <<<"$l")"; done; }
 
 # ---- The site
 echo "== setup and start (the first start pulls images)"
+echo "     every step's full log, while it runs: $SP (removed at the end)"
+echo "     making the site's folder: kit/setup.sh kit/sites/kit-test"
 TRYOUT=yes SITE_HOST=kit.test SITE_NAME="Kit Test" ID_PREFIX=kittest BEHIND_CLOUDFLARE=true \
     MODULES=analytics,social,live,monitoring NETWORKS=ghost,instagram,youtube,soundcloud,bluesky,threads,tiktok,mixcloud \
     STAFF_DEVICE_VERIFICATION=false "$KIT/setup.sh" "$S" --yes >/dev/null || die "setup.sh failed"
 echo "LIVE_PORT=$LP" >> "$S/site.env"
 sedi 's/^GHOST_BRIDGE_DRY_RUN=.*/GHOST_BRIDGE_DRY_RUN=true/' "$S/secrets/postiz.env"
-kit up -d >"$SP/up.log" 2>&1 || { tail -20 "$SP/up.log"; die "kit.sh up failed"; }
+echo "     starting it: kit/kit.sh kit/sites/kit-test up -d"
+T0=$SECONDS; kit up -d 2>&1 | progress "$SP/up.log" || { tail -20 "$SP/up.log"; die "kit.sh up failed"; }
 ghost_up() { docker exec traefik wget -qO /dev/null --header 'X-Forwarded-Proto: https' http://kittest-ghost:2368/ghost/api/admin/site/ 2>/dev/null; }
 wait_for "Ghost answers Traefik" 90 ghost_up
 
@@ -286,7 +299,7 @@ wait_for "the site loads with no Cloudflare headers" 30 site_any && ok "the site
 
 echo "== a module switched off"
 profile MODULES analytics,social,monitoring
-kit up -d >"$SP/off-up.log" 2>&1 || { tail -20 "$SP/off-up.log"; fail "kit.sh up with live off"; }
+T0=$SECONDS; kit up -d 2>&1 | progress "$SP/off-up.log" || { tail -20 "$SP/off-up.log"; fail "kit.sh up with live off"; }
 check "live off: TinyIce's container is gone" [ -z "$(docker ps -aq --filter name='^tinyice$')" ]
 prom_jobs() { docker exec kittest-prometheus wget -qO- 'http://localhost:9090/api/v1/targets' 2>/dev/null; }
 no_tinyice_job() { prom_jobs | grep -q '"job":"prometheus"' && ! prom_jobs | grep -q '"job":"tinyice"'; }

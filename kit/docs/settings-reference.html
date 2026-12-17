@@ -499,7 +499,7 @@ k8s/up.sh &lt;folder&gt; &lt;overlay&gt;       # Kubernetes (local, eks, gke, ..
 <tr><td><code id="var-ANALYTICS_UPSTREAM">ANALYTICS_UPSTREAM</code></td><td>Where Ghost's analytics service answers (the kit's own name is the default).</td></tr>
 <tr><td><code id="var-TINYBIRD_UPSTREAM">TINYBIRD_UPSTREAM</code></td><td>Where Tinybird answers (the kit's own name is the default).</td></tr>
 <tr><td><code id="var-BRIDGE_UPSTREAM">BRIDGE_UPSTREAM</code></td><td>Where the bridge answers (the kit's own name is the default).</td></tr>
-<tr><td><code id="var-SITE_MIDDLEWARES">SITE_MIDDLEWARES</code></td><td>Extra Traefik middlewares on the site's router, for a second site behind the same Traefik (a staging copy's red bar).</td></tr>
+<tr><td><code id="var-SITE_MIDDLEWARES">SITE_MIDDLEWARES</code></td><td>Extra Traefik middlewares on the site's router, a comma list of those in Traefik's dynamic folder: a second site's marks behind the same Traefik (a staging copy's red bar), or a server's own response headers.</td></tr>
 <tr><td><code id="var-ADMIN_MIDDLEWARES">ADMIN_MIDDLEWARES</code></td><td>The same, on Ghost Admin's router.</td></tr>
 <tr><td><code id="var-UPSTREAM_PROXY">UPSTREAM_PROXY</code></td><td>A proxy in front of Traefik whose X-Real-Ip header is believed (a staging copy behind the main Traefik).</td></tr>
 <tr><td><code id="var-ENTRYPOINT">ENTRYPOINT</code></td><td>Traefik's entry point for the site's routers (https unless a second site needs another).</td></tr>
