@@ -69,4 +69,6 @@ as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only
   `UPSTREAM_PROXY` (real-ip believes that proxy's `X-Real-Ip`: the realip plugin's `header` option, default
   `CF-Connecting-IP`). `cf` = Cloudflare's DNS challenge (`CLOUDFLARE_DNS_API_TOKEN`), `le` = Let's Encrypt's TLS
   challenge (can't pass Cloudflare's proxy).
-- `compose.yaml`'s mounts use `DATA_DIR` (`instances/CLAUDE.md`); the dashboard is at `traefik.<LAN_DOMAIN>`.
+- `compose.yaml`'s mounts use `DATA_DIR` (`instances/CLAUDE.md`); the dashboard is at `traefik.<LAN_DOMAIN>`. Its
+  environment passes `HTTPS_REDIRECT` with no default (a kit site's profile gives `true`; a stack run on its own takes
+  the global .env's) and `SITE_MIDDLEWARES`.

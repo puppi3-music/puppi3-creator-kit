@@ -65,6 +65,10 @@ services:
       - BEHIND_CLOUDFLARE=${BEHIND_CLOUDFLARE:-}
       - TRUSTED_EXTRA=${TRUSTED_EXTRA:-}
       - TLS_RESOLVER=${TLS_RESOLVER:-}
+      # http:// and www.<site> -> https://<site> when true (no default here: a kit site's comes from its profile);
+      # extra middlewares on the site's router (a comma list of middlewares in dynamic/, e.g. the site's own headers)
+      - HTTPS_REDIRECT
+      - SITE_MIDDLEWARES=${SITE_MIDDLEWARES:-}
       # Cloudflare Turnstile on sign-ups and sign-ins: off unless both are set (.env.example)
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}

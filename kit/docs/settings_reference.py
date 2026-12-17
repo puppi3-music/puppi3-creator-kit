@@ -68,8 +68,9 @@ SET_FOR_YOU = {
     "ANALYTICS_UPSTREAM": "Where Ghost's analytics service answers (the kit's own name is the default).",
     "TINYBIRD_UPSTREAM": "Where Tinybird answers (the kit's own name is the default).",
     "BRIDGE_UPSTREAM": "Where the bridge answers (the kit's own name is the default).",
-    "SITE_MIDDLEWARES": "Extra Traefik middlewares on the site's router, for a second site behind the same Traefik "
-                        "(a staging copy's red bar).",
+    "SITE_MIDDLEWARES": "Extra Traefik middlewares on the site's router, a comma list of those in Traefik's dynamic "
+                        "folder: a second site's marks behind the same Traefik (a staging copy's red bar), or a "
+                        "server's own response headers.",
     "ADMIN_MIDDLEWARES": "The same, on Ghost Admin's router.",
     "UPSTREAM_PROXY": "A proxy in front of Traefik whose X-Real-Ip header is believed (a staging copy behind the "
                       "main Traefik).",
