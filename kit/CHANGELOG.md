@@ -26,6 +26,51 @@ sign-up form has the steps, and what another theme needs.
 
 **Restarts:** Traefik with the update, and once more when you set the keys: a few seconds without the site each time.
 
+### Traefik no longer holds the Docker socket
+
+Traefik reads Docker to find the routes set on containers, and it used to do that through Docker's socket, which is
+full control of the server: a flaw in Traefik could have used it. Now a small read-only go-between, `docker-proxy`,
+answers only what Traefik asks (which containers run, their labels, their events) and refuses everything else,
+changes above all. It's one more small container in the Traefik stack, on a network only Traefik shares.
+
+**Your site:** the usual update.
+
+**Restarts:** Traefik, a few seconds without the site.
+
+### A stack run on its own opens fewer ports, and your own Traefik middlewares
+
+For a stack run without `kit/kit.sh`: Ghost's and the analytics' ports now answer the server itself only, Traefik's
+dashboard has no port of its own (it's at `traefik.<LAN_DOMAIN>`, home network only), and `HTTPS_REDIRECT` and
+`SITE_MIDDLEWARES` reach Traefik. A kit site had all of that already, apart from `SITE_MIDDLEWARES`: a comma list of
+Traefik middlewares from files of your own in `data/traefik/dynamic/`, added to the site's router (your own response
+headers, for example).
+
+**Your site:** nothing to do.
+
+**Restarts:** none beyond Traefik's, above.
+
+### The Story's sticker can point at any link in the post
+
+On the Social preview, an Instagram Story you post by hand has a **Sticker link** menu. Besides *Automatic* (the
+featured link), *No link* and *Another address…*, it now lists every link in the post, as the featured link's menu
+does, and the post itself, so the sticker can point somewhere other than the featured link without typing it in. And
+a draft's empty **Post the Story at** box now opens on today at the next quarter hour, ready to change; left as it
+is, nothing is saved.
+
+**Your site:** the usual update.
+
+**Restarts:** the bridge, a few seconds (a share in progress finishes first).
+
+### For contributors: `kit/test.sh --clean`, and what it's doing
+
+`kit/test.sh` and `kit/demo/demo.sh` take `--clean`, which also removes the images the run pulled or built and
+Docker's build cache (all of it: Docker can't tell the kit's apart). `kit/test.sh` says what it's doing while it
+runs, and a test site's folder that Docker brought back after a crash gets the commands that remove it.
+
+**Your site:** nothing to do.
+
+**Restarts:** none.
+
 ## 1.8.0
 
 **All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings
