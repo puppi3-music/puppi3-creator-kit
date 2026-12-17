@@ -72,3 +72,7 @@ as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only
 - `compose.yaml`'s mounts use `DATA_DIR` (`instances/CLAUDE.md`); the dashboard is at `traefik.<LAN_DOMAIN>`. Its
   environment passes `HTTPS_REDIRECT` with no default (a kit site's profile gives `true`; a stack run on its own takes
   the global .env's) and `SITE_MIDDLEWARES`.
+- Traefik never mounts the Docker socket: its Docker provider reads `tcp://docker-proxy:2375`, the stack's
+  `docker-proxy` (tecnativa/docker-socket-proxy, `CONTAINERS=1`: container lists, inspects, events and the version,
+  every other call and every write refused), on the stack's own `docker-api` network (internal: nothing else reaches
+  it). If it's down, label routes stop updating; file routes are untouched.

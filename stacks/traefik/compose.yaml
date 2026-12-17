@@ -8,6 +8,9 @@ services:
     command:
       - --api.dashboard=true
       - --providers.docker=true
+      # Docker's API through docker-proxy (below), which answers only the reads the labels need: Traefik never
+      # holds the socket itself, so a flaw in it can't start containers or reach the host.
+      - --providers.docker.endpoint=tcp://docker-proxy:2375
       - --providers.docker.exposedbydefault=false
       - --providers.file.directory=/dynamic
       - --providers.file.watch=true
@@ -72,14 +75,16 @@ services:
       # Cloudflare Turnstile on sign-ups and sign-ins: off unless both are set (.env.example)
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
+    depends_on:
+      - docker-proxy
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${DATA_DIR:?set it in the site's profile}/traefik/letsencrypt:/letsencrypt
       - ${DATA_DIR:?set it in the site's profile}/traefik/dynamic:/dynamic
       - ${DATA_DIR:?set it in the site's profile}/traefik/plugins-local:/plugins-local:ro
     networks:
       - proxy
       - monitoring
+      - docker-api
     labels:
       - traefik.enable=true
       - traefik.http.routers.traefik.rule=Host(`traefik.${LAN_DOMAIN:-localhost}`)
@@ -90,8 +95,22 @@ services:
       - traefik.http.routers.traefik.middlewares=lan-only@file
       # Routes for the server's other services can be more files in dynamic/; this stack only has the website's.
 
+  # Docker's API for Traefik's labels, read-only: containers and events (and the version), every other call and
+  # every write refused. On a network of its own with Traefik, internal, so nothing else reaches it.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+
 networks:
   proxy:
     external: true
   monitoring:
     external: true
+  docker-api:
+    internal: true
