@@ -16,6 +16,12 @@ rebuilt: the kit's additions are files of their own, plus the few edits listed b
   are shown by Source's footer already.
 - `assets/kit/live-bar.js`: the **LIVE NOW** bar's player (with no mascot: `window.site.livePup` stands in when a
   theme adds one). Plays, pauses and hiccups go out as beacons (`kind=play|stall|reconnect`).
+- `assets/kit/turnstile.js`: **Cloudflare Turnstile** on sign-ups and sign-ins. It wraps the page's `fetch` so
+  Portal's POST to `/members/api/send-magic-link/` (its pop-up and every `data-members-form`) carries a fresh token
+  in a header, which the kit's Traefik checks (the `turnstile` plugin, on when the traefik stack's secrets have
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`). It asks Traefik for the site key (a GET on that path), so there's
+  no theme setting, and with Turnstile off it changes nothing. A theme of a site's own adds the file and its script
+  tag, or puts it in Settings -> Code injection.
 - `assets/kit/kit.css`: the bar, the staff buttons (stacked in one corner box, `.kit-staff-buttons`), the platform
   link icons (`.kit-platform-link`), in Source's accent colour.
 - `partials/kit/live-bar.hbs`: the bar: shown while `/live-status.json` (the kit's live module) lists a source other
@@ -25,7 +31,8 @@ rebuilt: the kit's additions are files of their own, plus the few edits listed b
 
 ## What the kit changes in Source's files (re-apply after an upgrade)
 - `default.hbs`: `kit/kit.css` after `built/screen.css`; `{{> "kit/icons"}}` and `{{> "kit/live-bar"}}` before
-  `.gh-viewport`; `kit/kit.js` (and `kit/live-bar.js` with `live_stream_url`) after `built/source.js`. Each marked
+  `.gh-viewport`; `kit/kit.js` (and `kit/live-bar.js` with `live_stream_url`, `kit/turnstile.js` when members are on) after
+  `built/source.js`. Each marked
   with a "Puppi3's Creator Kit" comment.
 - `partials/components/footer.hbs`: the credit line "Theme: Puppi3's Creator Kit by DJ Puppi3" after "Powered by
   Ghost" (`.kit-credit`). The kit's licence (its `LICENSE`, section 7(b)) asks copies and changed versions to keep it.

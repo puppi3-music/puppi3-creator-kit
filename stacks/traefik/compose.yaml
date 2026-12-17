@@ -48,6 +48,9 @@ services:
       # The country of a Ghost page hit from Cloudflare when the tracker's time zone guess gave none
       # (dynamic/page-hit-country.yml): the same, a restart for plugin changes.
       - --experimental.localPlugins.pagehitcountry.moduleName=creatorkit/pagehitcountry
+      # Cloudflare Turnstile's check on sign-ups and sign-ins (dynamic/puppi3.yml's signup route, only with both
+      # TURNSTILE_* keys below): the same, a restart for plugin changes.
+      - --experimental.localPlugins.turnstile.moduleName=creatorkit/turnstile
     ports:
       - 80:80
       - 443:443
@@ -62,6 +65,9 @@ services:
       - BEHIND_CLOUDFLARE=${BEHIND_CLOUDFLARE:-}
       - TRUSTED_EXTRA=${TRUSTED_EXTRA:-}
       - TLS_RESOLVER=${TLS_RESOLVER:-}
+      # Cloudflare Turnstile on sign-ups and sign-ins: off unless both are set (.env.example)
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ${DATA_DIR:?set it in the site's profile}/traefik/letsencrypt:/letsencrypt

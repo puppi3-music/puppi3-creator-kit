@@ -14,7 +14,18 @@ This file and `KIT.md` are the kit's notes, not the theme's: `kit/theme-zip.sh` 
   links to other platforms (Patreon, Substack, Vimeo, SoundCloud...: `.kit-platform-link`) in the footer's secondary
   navigation; `live-bar.js`: the LIVE NOW player (no mascot); live = any source but the mp3 it plays and TinyIce's own
   `/_…`, so the source mount can be renamed (a `data-mount` attribute would name it) (a theme may add
-  `window.site.livePup`); `kit.css`), `partials/kit/` (the bar, the icon sprite), and the edits to `default.hbs`,
+  `window.site.livePup`); `turnstile.js`: Cloudflare Turnstile on sign-ups and sign-ins, loaded with members on:
+  wraps `fetch` so a same-origin POST to `/members/api/send-magic-link/` (Portal's pop-up and every
+  `data-members-form`, all through the page's own fetch, checked in Portal 2.71) gets a fresh token in
+  `CF-Turnstile-Response`; the site key from a GET on that path (Traefik's `turnstile` plugin; Ghost's 404 = off, sent
+  as is); Cloudflare's script loaded only then (prefetched on Portal's integrity-token GET); widget `interaction-only`,
+  under the submit button of the `data-members-form` just sent (`size: flexible`, the form's width; below the button's
+  row when it sits beside the email field: a flex row or a grid of more than one column), else (Portal's pop-up, an
+  iframe) fixed at the bottom of the screen, in an open modal `<dialog>` if any (the page behind is inert), hidden
+  1.5 s after a pass; a second POST with the same body (less Ghost's `integrityToken`, new on every click) while the first waits joins it (one request, a clone of the
+  answer each: themes that let the button be clicked again), another body drops the waiting check (sent at once,
+  no token); a failed check sends it without one, and Traefik's
+  refusal is what Portal shows. A site's own theme can put it in Code injection; `kit.css`), `partials/kit/` (the bar, the icon sprite), and the edits to `default.hbs`,
   `partials/components/footer.hbs` (the credit line "Theme: Puppi3's Creator Kit by DJ Puppi3", `.kit-credit`, which
   the licence's 7(b) term asks copies to keep) and `package.json` (the `live_stream_url` setting) that `KIT.md` lists.
 - Upgrading Source: copy the new tag over and re-apply those edits (`KIT.md`). Use Source's classes (`gh-outer`,

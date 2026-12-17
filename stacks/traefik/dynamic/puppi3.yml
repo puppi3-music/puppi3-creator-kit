@@ -24,6 +24,7 @@
 {{- $analytics := env "ANALYTICS_UPSTREAM" | default "http://traffic-analytics:3000" }}
 {{- $tinybird := env "TINYBIRD_UPSTREAM" | default "http://tinybird-local:7181" }}
 {{- $bridge := env "BRIDGE_UPSTREAM" | default "http://postiz-ghost-bridge:8080" }}
+{{- $turnstile := and (env "TURNSTILE_SITE_KEY") (env "TURNSTILE_SECRET_KEY") }}
 http:
   routers:
     {{ $p }}-ghost:
@@ -61,6 +62,21 @@ http:
       service: {{ $p }}-ghost
       priority: 60
       middlewares: [cloudflare-only, real-ip{{ range $adminMw }}, {{ . }}{{ end }}]
+{{- if ne $resolver "none" }}
+      tls:{{ if eq $resolver "self" }} {}{{ else }}
+        certResolver: {{ $resolver }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if $turnstile }}
+    # Sign-ups and sign-ins (Ghost's magic links) only with Cloudflare Turnstile's OK: the turnstile plugin checks the
+    # token the page sends (the theme's turnstile.js) and answers a GET here with the site key. Only when both
+    # TURNSTILE_* keys are set (the traefik stack's secrets). Any case and an optional slash, as Ghost (Express) takes them.
+    {{ $p }}-signup:
+      rule: "Host(`{{ $host }}`) && PathRegexp(`(?i)^/members/api/send-magic-link/?$`)"
+      entryPoints: [{{ $ep }}]
+      service: {{ $p }}-ghost
+      priority: 120
+      middlewares: [cloudflare-only, real-ip{{ range $siteMw }}, {{ . }}{{ end }}, {{ $p }}-turnstile]
 {{- if ne $resolver "none" }}
       tls:{{ if eq $resolver "self" }} {}{{ else }}
         certResolver: {{ $resolver }}{{ end }}
@@ -136,6 +152,13 @@ http:
         regex: '^https?://(www\.)?{{ $host | replace "." "\\." }}(.*)'
         replacement: 'https://{{ $host }}${2}'
         permanent: true
+{{- end }}
+{{- if $turnstile }}
+    # The secret stays in Traefik's environment (the plugin reads TURNSTILE_SECRET_KEY), out of the dashboard
+    {{ $p }}-turnstile:
+      plugin:
+        turnstile:
+          siteKey: "{{ env "TURNSTILE_SITE_KEY" | trim }}"
 {{- end }}
     {{ $p }}-page-hits-strip:
       stripPrefix:

@@ -21,7 +21,7 @@ configMapGenerator:
       - page-hit-country.yml=../../stacks/traefik/dynamic/page-hit-country.yml
       - traefik/lan-only.yml
       - traefik/dashboard.yml
-  # The kit's two local Traefik plugins, the same files Compose mounts. traefik.yaml puts each back in its folder
+  # The kit's local Traefik plugins (not stagingbar, a staging copy's), the same files Compose mounts. traefik.yaml puts each back in its folder
   # (/plugins-local/src/creatorkit/<name>/); a change to one gives the ConfigMap a new name, so Traefik restarts and
   # loads it (plugins load only at start).
   - name: traefik-plugins
@@ -32,3 +32,6 @@ configMapGenerator:
       - pagehitcountry.go=../../stacks/traefik/plugins-local/src/creatorkit/pagehitcountry/pagehitcountry.go
       - pagehitcountry.go.mod=../../stacks/traefik/plugins-local/src/creatorkit/pagehitcountry/go.mod
       - pagehitcountry.traefik.yml=../../stacks/traefik/plugins-local/src/creatorkit/pagehitcountry/.traefik.yml
+      - turnstile.go=../../stacks/traefik/plugins-local/src/creatorkit/turnstile/turnstile.go
+      - turnstile.go.mod=../../stacks/traefik/plugins-local/src/creatorkit/turnstile/go.mod
+      - turnstile.traefik.yml=../../stacks/traefik/plugins-local/src/creatorkit/turnstile/.traefik.yml

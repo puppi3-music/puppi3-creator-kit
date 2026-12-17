@@ -56,6 +56,7 @@ spec:
             - --metrics.prometheus.addrouterslabels=true
             - --experimental.localPlugins.realip.moduleName=creatorkit/realip
             - --experimental.localPlugins.pagehitcountry.moduleName=creatorkit/pagehitcountry
+            - --experimental.localPlugins.turnstile.moduleName=creatorkit/turnstile
           # The site's profile, which the dynamic files are templates on (SITE_HOST, ID_PREFIX, MODULES, ...)
           envFrom:
             - configMapRef:
@@ -69,6 +70,14 @@ spec:
             - name: CLOUDFLARE_DNS_API_TOKEN
               valueFrom:
                 secretKeyRef: {name: traefik, key: CLOUDFLARE_DNS_API_TOKEN, optional: true}
+            # Cloudflare Turnstile on sign-ups and sign-ins (site.yml's signup route): off unless both are in
+            # secrets/traefik.env
+            - name: TURNSTILE_SITE_KEY
+              valueFrom:
+                secretKeyRef: {name: traefik, key: TURNSTILE_SITE_KEY, optional: true}
+            - name: TURNSTILE_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: traefik, key: TURNSTILE_SECRET_KEY, optional: true}
           ports:
             - {name: web, containerPort: 8000}
             - {name: https, containerPort: 8443}
@@ -111,6 +120,9 @@ spec:
               - {key: pagehitcountry.go, path: pagehitcountry/pagehitcountry.go}
               - {key: pagehitcountry.go.mod, path: pagehitcountry/go.mod}
               - {key: pagehitcountry.traefik.yml, path: pagehitcountry/.traefik.yml}
+              - {key: turnstile.go, path: turnstile/turnstile.go}
+              - {key: turnstile.go.mod, path: turnstile/go.mod}
+              - {key: turnstile.traefik.yml, path: turnstile/.traefik.yml}
 ---
 # Let's Encrypt's account and certificates (TLS_RESOLVER le or cf)
 apiVersion: v1

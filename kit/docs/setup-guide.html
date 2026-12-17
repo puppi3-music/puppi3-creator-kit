@@ -455,6 +455,18 @@ docker image prune -a      # every image no container uses: also other projects'
     <li>The theme: download <code>puppi3-creator-kit-theme.zip</code> from <a href="https://github.com/puppi3-music/puppi3-creator-kit/releases">the kit's release</a> for your version (<code>kit/VERSION</code>; changed the theme? <code>kit/theme-zip.sh</code> builds it, in <code>kit/dist/</code>). Upload it in Settings → Theme → Change theme → Upload theme, then Activate. With <code>live</code>, set the theme's <b>Live stream URL</b> (Settings → Design &amp; branding → Customize, the Theme tab) to <code>https://live.&lt;your site&gt;/stream-mp3</code>: the LIVE NOW bar shows only once it's set. The theme's other settings, links to your other platforms in the footer and the short links: the <a href="theme-guide.html">Theme guide</a>.</li>
     <li>Short links: upload <code>kit/redirects.yaml</code> in Settings → Labs (under Advanced) → Open → Beta features → Redirects → Upload redirects file (the bio links like <code>/ig</code>, and the tagged links the bridge posts).</li>
   </ol>
+  <h3 id="finish-sign-up-bots">Keeping bots off the sign-up form (optional)</h3>
+  <p>Bots type strangers' addresses into sign-up forms, and your site then mails each of them a "confirm your subscription" link they never asked for. Enough of those and your mail service may stop sending for you. <b>Cloudflare Turnstile</b> checks that whoever signs up or signs in is a person before Ghost sends anything. Most visitors never see it; now and then one gets a box to tick under the form's button. It's free, and needs a Cloudflare account, but the site itself doesn't have to be behind Cloudflare. It stays off until you give it its two keys:</p>
+  <ol>
+    <li><b>The theme first.</b> The kit's theme does the page's side: if yours is from an older version of the kit, upload the one from <a href="https://github.com/puppi3-music/puppi3-creator-kit/releases">your version's release</a> before anything else. Another theme needs that file added (<a href="theme-guide.html#own-adding-the-kit-s-parts">how</a>). Without it, nobody can sign up or sign in once the keys are set.</li>
+    <li>In Cloudflare's dashboard open <b>Turnstile</b>, then <b>Add widget</b>: any name, your site's domain as its hostname, mode <b>Managed</b>. It gives you a site key and a secret key.</li>
+    <li>Put both in <code>secrets/traefik.env</code>:
+<div class="code"><pre>TURNSTILE_SITE_KEY=&lt;the site key&gt;
+TURNSTILE_SECRET_KEY=&lt;the secret key&gt;</pre></div>
+    then start again: <code>kit/kit.sh &lt;folder&gt; up -d</code> or <code>k8s/up.sh &lt;folder&gt; &lt;overlay&gt;</code> (Traefik restarts, a few seconds without the site).</li>
+    <li>Check it: open <code>https://&lt;your site&gt;/members/api/send-magic-link/</code> in a browser. It shows the site key when the check is on, and Ghost's "not found" when it's off. Then sign up in a private window with an address of yours: the mail should arrive.</li>
+  </ol>
+  <p>Only members' sign-ups and sign-ins are checked; staff sign in to Ghost Admin as before. Ghost's embeddable sign-up form, if you've put one on <i>another</i> website, can't do the check, so it stops working while this is on. To switch it off, empty both keys and start again. When someone can't get through: <a href="operations-guide.html#trouble-sign-up-check">troubleshooting</a>.</p>
   <h3 id="finish-social">Social</h3>
   <ol>
     <li>Make your account at <code>https://postiz.&lt;your site&gt;</code>, then close sign-ups: <code>POSTIZ_DISABLE_REGISTRATION=true</code> in <code>secrets/postiz.env</code>.</li>

@@ -25,6 +25,21 @@ as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only
   lists each plugin's files by name, so they never reach Traefik. realip's: who's believed (only Cloudflare's
   ranges), spoofed headers, IPv6, another proxy's header; pagehitcountry's: when it fills the country, everything it
   leaves alone, a body over 64 KB whole.
+- Turnstile (opt-in): with both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in the stack's `.env` (a kit site's
+  `secrets/traefik.env`; Kubernetes' Secret `traefik`), `puppi3.yml` adds `<ID_PREFIX>-signup` (priority 120:
+  `PathRegexp` `(?i)^/members/api/send-magic-link/?$`, any case and an optional slash as Ghost's Express takes them;
+  cloudflare-only, real-ip, `SITE_MIDDLEWARES`, then `<ID_PREFIX>-turnstile`, local plugin
+  `plugins-local/src/creatorkit/turnstile/`). A POST needs a token in `CF-Turnstile-Response`, checked with
+  Cloudflare's siteverify (secret + X-Real-Ip from real-ip); else 400 in Ghost's `{"errors":[{message}]}` shape,
+  which Portal shows (it shows messages only for 400/422/429; a non-JSON 406/449 reads as a Fastly edge block). Can't
+  reach Cloudflare = refused too, logged at error level; `invalid-input-secret` counts as that, not as a bot. A GET
+  or HEAD answers `{"turnstile":{"siteKey","header"}}` (no-store) and never reaches Ghost: the page script
+  (`kit/theme/assets/kit/turnstile.js`) asks there, so the theme needs no setting and each Traefik hands out its own
+  key (staging's test key with production's database). The secret is read with `os.Getenv` (Traefik passes its
+  environment to Yaegi; option `secretEnv`), so it's never in the dynamic file or the dashboard. If the plugin fails
+  to load, only sign-ups and sign-ins 404. Its tests: a person through (body untouched, token not passed on), no or
+  oversized token (Cloudflare not asked), Cloudflare's no, Cloudflare unreachable or misconfigured, the address sent,
+  the GET answer, other names, settings refused.
 - `plugins-local/src/creatorkit/stagingbar/`: puts its `html` option before `</head>` of text/html responses and drops
   Accept-Encoding so pages arrive unpacked: a staging copy's marks (a middleware in a dynamic file of that site's own;
   no route here uses it). If it fails to load, only routers using it 404.
@@ -36,7 +51,7 @@ as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only
 - Both entrypoints have `respondingTimeouts.readTimeout=900` (Traefik v3 cuts a request still arriving at 60 s): big
   uploads to Ghost Admin.
 - `dynamic/puppi3.yml` (the site's routes: Ghost prio 50, `/.ghost/analytics` (+ page-hit-country) and
-  `/.ghost/stats` 110, ActivityPub 300; `/.site/click` (POST) and `/.puppy/pets` 110 -> the bridge). In the file
+  `/.ghost/stats` 110, ActivityPub 300; `/.site/click` (POST) and `/.puppy/pets` 110 -> the bridge; the Turnstile sign-up route 120 when on). In the file
   provider, not labels, so they change without restarting Ghost. Other routes live as labels in their stacks: the
   bridge's (`stacks/postiz/CLAUDE.md`), TinyIce's (`stacks/icecast/CLAUDE.md`). A new site router also needs adding
   to Health's router list in Grafana (`stacks/monitoring/grafana/CLAUDE.md`).
