@@ -7,6 +7,25 @@ From 1.2.2 on, each change has a `###` heading saying what it does, a short para
 (what to run, if anything) and **Restarts:** (what goes down, and for how long), each its own paragraph. The release workflow joins wrapped
 lines, since GitHub's release notes break wherever the text does.
 
+## 1.8.1 (not released yet)
+
+### Bots kept off the sign-up form (optional)
+
+Bots type strangers' addresses into sign-up forms, and the site then mails each of them a link they never asked for.
+Cloudflare Turnstile can now check that whoever signs up or signs in is a person before Ghost sends anything. Most
+visitors never see it; now and then one gets a box to tick under the form's button. It's off unless you switch it on,
+and Cloudflare's widget for it is free.
+
+While it's on, Ghost's embeddable sign-up form on another website stops working, since it can't do the check. Staff
+signing in to Ghost Admin aren't affected.
+
+**Your site:** the usual update; nothing changes until you switch it on. To do that, upload this release's theme zip
+in Ghost first (without the theme's part nobody could sign up), then make a widget in Cloudflare and put its two keys,
+`TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, in `secrets/traefik.env`: the Setup guide's Keeping bots off the
+sign-up form has the steps, and what another theme needs.
+
+**Restarts:** Traefik with the update, and once more when you set the keys: a few seconds without the site each time.
+
 ## 1.8.0
 
 **All of it at once:** `kit/kit.sh <folder> up -d` (Compose) or `k8s/up.sh <folder> <overlay>` (Kubernetes) brings

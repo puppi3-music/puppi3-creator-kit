@@ -1,0 +1,6 @@
+displayName: Turnstile check
+type: middleware
+import: creatorkit/turnstile
+summary: Refuses a request unless Cloudflare Turnstile confirms the token the page sent with it (the secret from Traefik's environment).
+testData:
+  siteKey: 1x00000000000000000000AA

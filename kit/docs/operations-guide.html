@@ -487,6 +487,14 @@ kit/kit.sh kit/sites/mysite restart ghost</pre></div>
     If it then complains about the database itself, put the backup from before the update back.</dd>
     <dt>No mail from Ghost (no sign-in codes, no members' links)</dt>
     <dd>Ghost's mail settings: <code>secrets/ghost-mail.env</code> (then <code>kit/kit.sh &lt;folder&gt; up -d</code> or <code>k8s/up.sh</code>). A site set up before kit 1.2.3 may have them in the <code>mail</code> part of <code>data/ghost/ghost/config.production.json</code> instead (then <code>up -d --force-recreate ghost</code>): better moved to <code>secrets/ghost-mail.env</code>, which only you can read. Ghost's log shows the mail service's answer when you ask for a code.</dd>
+    <dt id="trouble-sign-up-check">Signing up or in says "the check that you're not a bot"</dt>
+    <dd>That's Cloudflare Turnstile, on when <code>secrets/traefik.env</code> has its two keys (<a href="setup-guide.html#finish-sign-up-bots">Setup guide</a>). Which message it is says what's wrong:
+    <ul>
+      <li><b>"Please wait for the check..."</b>: the page sent the sign-up without a check. For everyone: the theme has no <code>turnstile.js</code> (an older version of the kit's, or <a href="theme-guide.html#own-adding-the-kit-s-parts">another theme</a>), or the widget's hostname in Cloudflare isn't your site's domain. For one person: an ad blocker or a strict network is keeping Cloudflare's script out. From another website: Ghost's embeddable sign-up form, which can't do the check.</li>
+      <li><b>"We couldn't check..."</b>: Traefik couldn't ask Cloudflare, or the secret key is wrong. Its log says which: <code>kit/kit.sh &lt;folder&gt; logs traefik | grep -i turnstile</code>.</li>
+      <li><b>"The check ... didn't pass"</b>: Cloudflare said no. Reloading the page gives a new check. For everyone: the two keys are probably from different widgets.</li>
+    </ul>
+    To let people in while you look, empty both keys and start again: that switches the check off.</dd>
     <dt>No visitor numbers in Ghost's Analytics</dt>
     <dd><code>analytics</code> in <code>MODULES</code>, and <code>tinybird-local</code> and <code>traffic-analytics</code> running? Ad blockers hide some visitors.</dd>
   </dl>
