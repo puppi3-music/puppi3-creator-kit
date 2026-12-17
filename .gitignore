@@ -19,4 +19,5 @@ ghost-backups/
 # What the tools build
 kit/dist/
 kit/theme-test/node_modules/
+__pycache__/
 *.zip
