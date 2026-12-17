@@ -312,7 +312,9 @@ check "...and Temporal answers Postiz's search for a post's running job" \
 check "...with no Elasticsearch" eval '! k get statefulset postiz-temporal-elasticsearch >/dev/null 2>&1'
 check "the theme's clicks reach the bridge" [ "$(code "${CF[@]}" -X POST "https://kit.test/.site/click?kind=out&to=https%3A%2F%2Fexample.com%2F&from=%2F")" = 204 ]
 preview() { curl "${R[@]}" "${CF[@]}" https://kit.test/ghost/social-preview/00000000-0000-0000-0000-000000000000/; }
-check "the social preview route reaches the bridge (off without an Admin API key)" eval 'preview | grep -q "Social previews are off"'
+# (not grep -q: it stops reading at the match, curl's write of the rest of the 30 KB page fails, and pipefail
+# fails the check)
+check "the social preview route reaches the bridge (off without an Admin API key)" eval 'preview | grep "Social previews are off" >/dev/null'
 check "the bridge has Tinybird's tokens" eval '[ -n "$(bridge printenv tinybird__adminToken)" ]'
 
 echo "== monitoring"

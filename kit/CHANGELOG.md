@@ -66,6 +66,8 @@ is, nothing is saved.
 `kit/test.sh` and `kit/demo/demo.sh` take `--clean`, which also removes the images the run pulled or built and
 Docker's build cache (all of it: Docker can't tell the kit's apart). `kit/test.sh` says what it's doing while it
 runs, and a test site's folder that Docker brought back after a crash gets the commands that remove it.
+`k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
+it read only the start of the page, which failed the check now that the page is bigger.
 
 **Your site:** nothing to do.
 
