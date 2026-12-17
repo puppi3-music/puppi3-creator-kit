@@ -41,21 +41,49 @@ hostcat() { cat "$1" 2>/dev/null || docker run --rm -v "$(dirname "$1"):/d:ro" a
 # network's gateway (172.16.0.0/12, then 192.168.0.0/16 once those run out) or loopback
 LOCAL_RANGES="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8"
 
-[ -e "$S" ] && die "$S is already there (a kept site?): kit/kit.sh $S down -v, then remove the folder (on Linux: sudo rm -rf $S)"
+if [ -e "$S" ]; then
+    [ -f "$S/site.env" ] && die "$S is already there (a kept site?): kit/kit.sh $S down -v, then remove the folder (on Linux: sudo rm -rf $S)"
+    # No site.env: the folder was removed while the site still ran, and when Docker started again (a crash, a restart)
+    # it brought the containers back and made their data/ folders anew, so kit.sh can't take it down
+    l=label=com.docker.compose.project=$P
+    die "$S is there without its site.env (Docker brought the old site's containers back, which made data/ again). Remove what's left of project $P, then the folder:
+  docker rm -f \$(docker ps -aq --filter $l); docker volume rm \$(docker volume ls -q --filter $l)
+  docker network rm \$(docker network ls -q --filter $l) \$(docker network ls -q --filter label=creatorkit.site=$P)
+  rm -rf $S   (on Linux: sudo rm -rf $S)"
+fi
 LP="${LIVE_PORT:-8222}"
 for port in 80 443 "$LP"; do port_free "$port" || die "port $port is in use"; done
 nets_before="$(docker network ls --format '{{.Name}}' | grep -xE 'proxy|monitoring' || true)"
 KEEP=${KEEP:-0}
+CLEAN=${CLEAN:-0}
+[ "$KEEP" = 1 ] && [ "$CLEAN" = 1 ] && die "--keep leaves the site running on its images, --clean removes them: one or the other"
+# --clean: the images there before the run, so the cleanup removes only what the run added (the base images the
+# builds pulled, the alpine and node ones run beside Compose) besides the site's own
+imgs_before=""
+[ "$CLEAN" = 1 ] && imgs_before="$(docker images -q --no-trunc | sort -u)"
 FF=""
 cleanup() {
     [ -n "$FF" ] && kill "$FF" 2>/dev/null
     if [ "$KEEP" = 1 ]; then echo "kept: $S (kit/kit.sh $S down -v, then remove the folder)"; else
-        "$KIT/kit.sh" "$S" down -v --remove-orphans >/dev/null 2>&1
+        if [ "$CLEAN" = 1 ]; then
+            "$KIT/kit.sh" "$S" down -v --remove-orphans --rmi all >/dev/null 2>&1
+        else
+            "$KIT/kit.sh" "$S" down -v --remove-orphans >/dev/null 2>&1
+        fi
         # on Linux some of it is the containers' users': a container removes what this user can't
         rm -rf "$S" 2>/dev/null || docker run --rm -v "$(dirname "$S"):/sites" alpine rm -rf "/sites/$(basename "$S")"
         for n in proxy monitoring; do
             grep -qx "$n" <<<"$nets_before" || docker network rm "$n" >/dev/null 2>&1
         done
+        if [ "$CLEAN" = 1 ]; then
+            local added freed
+            added="$(comm -13 <(echo "$imgs_before") <(docker images -q --no-trunc | sort -u))"
+            # one at a time: an image something else still runs on stays, and the rest go
+            for i in $added; do docker rmi -f "$i" >/dev/null 2>&1; done
+            # all of Docker's build cache, not only the kit's: Docker can't tell whose it is
+            freed="$(docker builder prune -f 2>/dev/null | awk '/^Total/ {print $2}')"
+            echo "cleaned: the site's images, $(wc -w <<<"$added" | tr -d ' ') more the run pulled or built, and Docker's build cache (${freed:-0B})"
+        fi
     fi
     rm -rf "$SP"
 }

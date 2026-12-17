@@ -4,6 +4,7 @@
 # posts (pictures drawn by ffmpeg), members, music links, a month of visits in Ghost's analytics and a live stream, then
 # takes the screenshots in a muted browser (shots.mjs) into kit/docs/images/, and removes the site.
 #   kit/demo/demo.sh            (--keep: leave the site running: kit/kit.sh kit/sites/demo down -v removes it)
+#                               (--clean: also remove its images, the ones the run pulled or built, and the build cache)
 # Needs ports 80, 443 and 8222 free (LIVE_PORT=<another> for the stream's, e.g. beside the k3d test cluster), ffmpeg
 # (with its gradients source: 4.4 or newer), cwebp, python3, and kit/theme-test's npm install and Playwright's Chromium.
 # Nothing in it is real: every name, address and number is made up here.
@@ -11,8 +12,11 @@ set -uo pipefail
 
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 S="$KIT/sites/demo"
+P=demo  # its Compose project (ID_PREFIX)
 OUT="$KIT/docs/images"
-KEEP=0; [ "${1:-}" = --keep ] && KEEP=1
+KEEP=0 CLEAN=0
+for a in "$@"; do case $a in --keep) KEEP=1 ;; --clean) CLEAN=1 ;;
+    *) echo "usage: kit/demo/demo.sh [--keep | --clean]" >&2; exit 2 ;; esac; done
 SP="${TMPDIR:-/tmp}/kit-demo.$$"
 die() { echo "kit/demo: $*" >&2; exit 1; }
 

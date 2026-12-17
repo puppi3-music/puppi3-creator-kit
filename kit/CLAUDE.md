@@ -115,17 +115,26 @@ to move anything. Nothing of a site goes in
   WSL2 (bash there; stops on Git Bash, or on a repo under `/mnt/`, a Windows drive, where folders can't keep their
   owners). Checks the tools (`need`: brew or apt hint; Node.js 20+, Playwright's own minimum, which Ubuntu 24.04's
   package isn't; Playwright's Chromium itself, not only the npm package), the ports (bash's `/dev/tcp`, no lsof), and
-  that no earlier site's folder is there; `sedi` is a sed -i for GNU and BSD both; `hostcat` reads a file a container
+  that no earlier site's folder is there (`P`, the caller's Compose project: with no `site.env` left, e.g. the folder
+  removed while the site ran and Docker, started again after a crash, brought its containers back and made `data/`
+  anew, it prints the docker commands that remove the project by its labels instead of `kit.sh down -v`); `sedi` is a sed -i for GNU and BSD both; `hostcat` reads a file a container
   wrote (on Linux Tinybird's `tokens.env` is root's, 600) through an alpine container; `LOCAL_RANGES` is where this
   computer's requests reach Traefik from (Docker Desktop's 192.168.65.x, a Linux Docker network's gateway, loopback),
   for `TRUSTED_EXTRA`. `demo/demo.sh` is the README's screenshots (`kit/demo/CLAUDE.md`). Its EXIT trap stops the stream (`FF`, ffmpeg's pid), takes
   the site down and removes its folder (through an alpine container for the parts the containers' users own on
-  Linux), and the `proxy`/`monitoring` networks it made.
+  Linux), and the `proxy`/`monitoring` networks it made. `--clean` (test.sh's and demo.sh's; not with `--keep`) also removes
+  the site's images (`down --rmi all`), every other image the run added (base images its builds pulled, the alpine and
+  node ones run beside Compose: those not there at the start, one by one, so one something else runs on stays) and all
+  of Docker's build cache (`builder prune`: it can't tell the kit's from the rest); without it the images stay, so the
+  next run is quick. The trap needs Docker: if Docker itself stops mid-run nothing is removed.
   Both tried on the Mac (Docker Desktop, arm64) and on Linux arm64 (Ubuntu 24.04 as a sudo user with uid 1001, so no
   image's fixed uid 1000 matches by chance; Docker 29's own engine, in a `docker:dind` beside the Mac's: its `/` is
   overlay, so Health's disk tile is empty there, unlike a real host's); not yet on Windows/WSL2 or Linux amd64.
-- `test.sh [--keep]`: the Compose kit's test (`local-site.sh`): `kit/sites/kit-test` (kit.test, `ID_PREFIX=kittest`,
-  `TLS_RESOLVER=self`: https on Traefik's own certificate), started, checked, removed. Cloudflare-only (403, then
+- `test.sh [--keep | --clean]`: the Compose kit's test (`local-site.sh`): `kit/sites/kit-test` (kit.test, `ID_PREFIX=kittest`,
+  `TLS_RESOLVER=self`: https on Traefik's own certificate), started, checked, removed. While it runs it says where it
+  is: `kit up`'s images pulled and containers started or healthy, kit.sh's notes and errors, with the time since the
+  `up` (`progress`; Compose's layer lines only in the log), and what each `wait_for` waits for; the full logs are in
+  `$SP` (printed at the start, removed at the end). Cloudflare-only (403, then
   `LOCAL_RANGES` in `TRUSTED_EXTRA`), the kit's theme uploaded through the Admin API, ffmpeg streaming
   Ogg to TinyIce, a muted browser (`theme-test/kit-site.mjs`, `kit/theme-test/CLAUDE.md`: looks like a visitor's Chrome, or Ghost's tracker skips
   it) for the LIVE NOW bar, plays, beacons and a page hit (country from page-hit-country: the browser says UTC), the
