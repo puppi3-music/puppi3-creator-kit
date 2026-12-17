@@ -26,7 +26,7 @@ change.
   (Bluesky/Threads) and `FEATURED_BIO_LINE` (Instagram/TikTok), `[name]`/`[url]` filled in (`featuredLine`); puppi3's
   wording ("🎧 Listen: …", "🎧 Full set on …") is in her own instance profile, the neutral defaults in the compose files
   (`[…]`, not `{…}`: compose's defaults and settings_reference's parser end at `}`). Every Instagram Story posted by hand (#bigdrop's own Story, a #story by
-  hand) has a "Sticker" checkbox, a "Sticker link" menu (Automatic / No link / Another address…) and a "Sticker text"
+  hand) has a "Sticker" checkbox, a "Sticker link" menu (Automatic / every link in the post, as the Listen link offers them / "The post" / No link / Another address…; user asked: the Listen link's options, picked apart from it, 2026-12-11; `stickerPost` the post's address) and a "Sticker text"
   box (`POST .../sticker` {on, link, text}; `storyLink` true/false, `stickerLink` 'none'/address and `sticker` in
   `custom.json`, `STICKER_TEXT_MAX` [60]; user asked: change the sticker's link and text, choose whether there's a
   sticker, and a sticker with no link). Unset = on only for #bigdrop. The link: Automatic = `stickerLink()` (the
@@ -84,7 +84,7 @@ change.
   into a time, refused when gone by or more than a year away; `storyAt` ISO in `custom.json`; "With the post" clears
   it). Unset, the box shows the post's own time in Ghost (`postAt`: a scheduled or published post's `published_at`;
   user asked: default to the Ghost post's time), and nothing is saved until it's changed, so a rescheduled post moves
-  the Story with it; a draft's box is empty (it goes when you publish). The box saves (and reloads the page) only once you're done with it: 3 s after the last
+  the Story with it; a draft's box is empty (it goes when you publish), and opening it fills in today, in `SITE_TIMEZONE`, at the next quarter hour (user asked: default to today's date, 2026-12-11; `min` today); left untouched it empties again and nothing is saved, Enter saves it as it is. The box saves (and reloads the page) only once you're done with it: 3 s after the last
   change while it isn't focused, on leaving it, or on Enter (user asked: saving on the first change closed the date
   picker). On publish: a Story Postiz posts (#story #autopost, `BIG_DROP_AUTO_STORY`) goes as `type: 'schedule'` at that
   `date` (the hand-posted #story's Postiz draft is dated then too); the reminder for one by hand (#bigdrop's,

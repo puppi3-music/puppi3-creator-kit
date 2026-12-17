@@ -246,6 +246,21 @@ test('the link sticker set on the Social preview: its text on the card and in bo
     const site = await share({ html: '<video src="/v.mp4"></video>', tags: tags('#story') });
     assert.equal(site.byLabel['instagram-standalone:story'].stickerUrl, 'https://example.com/i/tickets');
     assert.ok(site.notes.find((n) => n.title.includes('Instagram')).actions.some((a) => a.value === 'https://example.com/i/tickets'));
+    // the Story's link list offers what the Listen link does (the post's links) and the post, picked apart from it
+    const links = '<p><a href="https://soundcloud.com/dj/riot">SoundCloud</a> <a href="https://www.youtube.com/watch?v=abc123">YT</a></p><video src="/v.mp4"></video>';
+    await editCustom('p1', (m) => { m.listen = 'https://www.youtube.com/watch?v=abc123'; m.stickerLink = 'https://soundcloud.com/dj/riot'; });
+    const apart = await share({ html: links, tags: tags('#story') });
+    assert.equal(apart.byLabel['instagram-standalone:story'].stickerUrl, 'https://soundcloud.com/dj/riot');
+    assert.equal(apart.listen.chosen, 'https://www.youtube.com/watch?v=abc123', 'the Listen link keeps its own pick');
+    const list = /<select id="sticker-link"[^>]*>([^]*?)<\/select>/.exec(render(apart))[1];
+    assert.match(list, /<option value="https:\/\/soundcloud.com\/dj\/riot" selected>SoundCloud: https:\/\/soundcloud.com\/dj\/riot</);
+    assert.match(list, /<option value="https:\/\/www.youtube.com\/watch\?v=abc123">YouTube: /);
+    assert.match(list, /<option value="https:\/\/example.com\/new-mix\/">The post: https:\/\/example.com\/new-mix\/</);
+    assert.doesNotMatch(list, /value="other" selected/);
+    await editCustom('p1', (m) => { m.stickerLink = 'https://example.com/new-mix/'; });
+    const post = await share({ html: links, tags: tags('#story') });
+    assert.equal(post.byLabel['instagram-standalone:story'].stickerUrl, 'https://example.com/i/new-mix', 'the post, tagged for Instagram');
+    await editCustom('p1', (m) => { delete m.listen; });
     // no link: a sticker of text only, both reminders without a link
     await editCustom('p1', (m) => { m.stickerLink = 'none'; });
     const plain = await share({ html: '<video src="/v.mp4"></video>', tags: tags('#bigdrop', '#autopost') });

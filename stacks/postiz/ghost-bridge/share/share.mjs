@@ -182,7 +182,7 @@ export async function handlePost(post, { again = false, only = null } = {}) {
     storyShared: draftPreview && state[id] ? (storyToCome(state[id], custom) ? 'later' : 'out') : '' };
   // on, with something to add: a link, or (no link) its text
   const stickerOn = storyLink && !!(igSticker || stickerText);
-  const stickerInfo = { stickerOn, stickerUrl: igSticker, stickerAuto: autoSticker, stickerChosen: chosenSticker, stickerText,
+  const stickerInfo = { stickerOn, stickerUrl: igSticker, stickerAuto: autoSticker, stickerPost: url, stickerChosen: chosenSticker, stickerText,
     stickerPicked: storyLink };
   // each channel's starting text for the preview's "Modify text" box (link addresses only where they can be tapped)
   if (previewStore.getStore()) {
