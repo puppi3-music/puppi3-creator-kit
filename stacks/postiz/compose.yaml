@@ -163,8 +163,8 @@ services:
       TIKTOK_PRIVACY: "${TIKTOK_PRIVACY:-SELF_ONLY}"  # only used with DIRECT_POST; unaudited TikTok apps must use SELF_ONLY
       DRY_RUN: "${GHOST_BRIDGE_DRY_RUN:-false}"
       # Social preview of a draft: the "Social preview" button on Ghost's post preview (the theme) opens
-      # https://<SITE_HOST>/ghost/social-preview/<uuid>/, routed here, for staff signed in to Ghost Admin only.
-      # Reads the draft with this key; never posts.
+      # https://<SITE_HOST>/ghost/social-preview/<uuid>/, routed here, for staff signed in to Ghost Admin only (its
+      # saves also take a Ghost Admin API token, for a script). Reads the draft with this key; never posts.
       GHOST_API_URL: "http://website-puppi3:2368"   # Ghost directly over the proxy network, not through Cloudflare
       GHOST_ADMIN_API_KEY: "${GHOST_ADMIN_API_KEY:-}"     # a Ghost custom integration's Admin API key; empty = off
       # Instagram numbers for Grafana's Social dashboard (you post Instagram by hand, so Postiz doesn't see those

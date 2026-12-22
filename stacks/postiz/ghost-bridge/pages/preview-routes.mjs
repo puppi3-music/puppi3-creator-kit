@@ -153,7 +153,7 @@ export async function servePhotos(req, res, p) {
 // The Social preview of a draft (/ghost/social-preview/<uuid>/), and its saves (a channel's own
 // text, the featured link, Instagram framing).
 // Ghost's preview page (/p/<uuid>/) links here from the theme. Only for staff signed in to Ghost Admin
-// (staffSignedIn). The draft is read with the Admin API (so only real posts are rendered), run through
+// (staffSignedIn); a save may come from a script instead, with an Admin API token (tokenAccepted). The draft is read with the Admin API (so only real posts are rendered), run through
 // the same logic as a publish with everything dry, and cached until Ghost's copy of it changes.
 
 // Is this browser signed in to Ghost Admin? Its session cookie is passed to Ghost's /users/me/, which
@@ -176,6 +176,39 @@ async function staffSignedIn(req) {
   const ok = res.ok && !!(await res.json().catch(() => null))?.users?.[0]?.id;
   for (const [k, v] of staffChecks) if (v.until <= Date.now()) staffChecks.delete(k);
   staffChecks.set(key, { ok, until: Date.now() + 60_000 });
+  return ok;
+}
+
+// Or is it a script's save, carrying one of this Ghost's Admin API tokens ("Authorization: Ghost <token>": what a
+// custom integration's Admin API key signs, as the bridge's own does)? The token is passed to Ghost, which lists posts
+// only for one it takes; the answer is remembered a minute per token, like a cookie's, and never past the token's own
+// end. Only a post's saves take one (serveDraftPreview), and they need no Origin check: no browser sends this header
+// by itself, so a page on another site can't make one send it.
+const tokenChecks = new Map(); // sha256(token) -> { ok, until }
+// The request's token: null without that header, '' for one that isn't a token's shape (refused without asking Ghost)
+function adminToken(req) {
+  const m = /^Ghost\s+(\S+)$/i.exec(req.headers.authorization || '');
+  if (!m) return null;
+  return m[1].length <= 2048 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(m[1]) ? m[1] : '';
+}
+async function tokenAccepted(token) {
+  if (!token) return false;
+  const key = crypto.createHash('sha256').update(token).digest('hex');
+  const hit = tokenChecks.get(key);
+  if (hit && hit.until > Date.now()) return hit.ok;
+  const res = await fetch(`${GHOST_API_URL}/ghost/api/admin/posts/?limit=1&fields=id`, {
+    headers: { Authorization: `Ghost ${token}`, 'Accept-Version': 'v6.0', 'X-Forwarded-Proto': 'https' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.status >= 500) throw new Error(`Ghost Admin API /posts/ -> ${res.status}`);
+  const ok = res.ok && Array.isArray((await res.json().catch(() => null))?.posts);
+  // (its own end, read from its middle part: Ghost has checked it, this only stops remembering it for longer)
+  let end = Infinity;
+  try { end = Number(JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).exp) * 1000 || Infinity; } catch { /* Ghost decided */ }
+  for (const [k, v] of tokenChecks) if (v.until <= Date.now()) tokenChecks.delete(k);
+  tokenChecks.set(key, { ok, until: Math.min(Date.now() + 60_000, ok ? end : Infinity) });
+  log(`social preview: Ghost ${ok ? 'took' : `turned down (${res.status})`} an Admin API token sent with a save`);
   return ok;
 }
 
@@ -252,6 +285,11 @@ function renderDraft(uuid, post) {
 const sendPage = (res, html) => res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(html);
 export const sendJson = (res, code, body) => res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   .end(JSON.stringify(body));
+// What a save that changes the cards answers: the page drawn again, which the page swaps them from. A script's save
+// (by.token: it came with an Admin API token) has no page to swap, so it gets { ok } at once, with `more` when the
+// script needs something back, and the page is drawn when it's next opened
+const sendSaved = async (res, uuid, post, by, more) => (by?.token ? sendJson(res, 200, { ok: true, ...more })
+  : sendPage(res, await renderDraft(uuid, post)));
 // The request's JSON body, or null after answering with an error
 async function readJson(req, res) {
   if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return sendJson(res, 415, { error: 'send JSON' }) && null;
@@ -280,7 +318,8 @@ async function saveFrame(req, res, uuid) {
 
 // POST /ghost/social-preview/<uuid>/cover {network: instagram|tiktok, src}: that network's cover (the Reel's or the
 // TikTok's, each its own), one of the post's images ('' = none: the video's first frame, as the networks pick it).
-// Answers with the re-rendered page, which the page swaps its cover cards and notifications from (no reload).
+// Answers with the re-rendered page, which the page swaps its cover cards and notifications from (no reload); a
+// script's save with { ok } (sendSaved).
 const COVER_NETS = ['instagram', 'tiktok'];
 // an older single cover becomes each network's own, then this one changes
 function setCover(m, network, src) {
@@ -289,7 +328,7 @@ function setCover(m, network, src) {
   if (src) covers[network] = src; else delete covers[network];
   if (Object.keys(covers).length) m.covers = covers; else delete m.covers;
 }
-async function saveCover(req, res, uuid) {
+async function saveCover(req, res, uuid, by) {
   const body = await readJson(req, res);
   if (!body) return;
   const src = typeof body.src === 'string' ? body.src.trim() : null;
@@ -301,16 +340,17 @@ async function saveCover(req, res, uuid) {
   await editCustom(post.id, (m) => setCover(m, body.network, src));
   if (hit) hit.html = null;
   log(`social preview: ${body.network} cover for "${post.title}": ${src ? src.split('/').pop() : 'the first frame'}`);
-  return sendPage(res, await renderDraft(uuid, post));
+  return sendSaved(res, uuid, post, by);
 }
 
 // POST /ghost/social-preview/<uuid>/cover-upload (the picture itself, Content-Type image/jpeg|png|webp; X-File-Name;
 // X-Network: instagram|tiktok): a cover of your own, put in Ghost's images (the notification attaches it from there)
-// and picked for that network. Answers with the re-rendered page, as a pick does.
+// and picked for that network. Answers with the re-rendered page, as a pick does; a script's upload with { ok, src }:
+// the picture's address in Ghost, which POST .../cover then picks for the other network too (one upload for both).
 const COVER_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const COVER_MAX = 20 * 1024 * 1024;
 const COVER_UPLOADS = 8;
-async function uploadCover(req, res, uuid) {
+async function uploadCover(req, res, uuid, by) {
   const type = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (!COVER_TYPES[type]) return sendJson(res, 415, { error: 'send a JPEG, PNG or WebP picture' });
   const network = String(req.headers['x-network'] || '');
@@ -335,7 +375,7 @@ async function uploadCover(req, res, uuid) {
   await editCustom(post.id, (m) => { setCover(m, network, src); m.coverUploads = [...(m.coverUploads || []).filter((u) => u !== src), src].slice(-COVER_UPLOADS); });
   if (hit) hit.html = null;
   log(`social preview: ${network} cover for "${post.title}": uploaded ${src.split('/').pop()}`);
-  return sendPage(res, await renderDraft(uuid, post));
+  return sendSaved(res, uuid, post, by, { src });
 }
 
 // POST /ghost/social-preview/<uuid>/listen {url}: the post's featured link: '' = found automatically,
@@ -477,8 +517,8 @@ async function saveStoryCaption(req, res, uuid) {
 
 // POST /ghost/social-preview/<uuid>/extras {items: [{label, text}]}: the extra notifications (user asked: anything extra
 // the editor wants to send whoever posts, to copy, e.g. a YouTube first comment), all of them, in order; empty ones are
-// dropped. Answers with the re-rendered page, which the page swaps its notifications from.
-async function saveExtras(req, res, uuid) {
+// dropped. Answers with the re-rendered page, which the page swaps its notifications from (a script's save: { ok }).
+async function saveExtras(req, res, uuid, by) {
   const body = await readJson(req, res);
   if (!body) return;
   if (!Array.isArray(body.items) || body.items.length > EXTRAS_MAX) return sendJson(res, 400, { error: `up to ${EXTRAS_MAX} notifications` });
@@ -492,12 +532,12 @@ async function saveExtras(req, res, uuid) {
   await editCustom(post.id, (m) => { if (items.length) m.extras = items; else delete m.extras; });
   if (hit) hit.html = null;
   log(`social preview: extra notifications for "${post.title}": ${items.length || 'none'}`);
-  return sendPage(res, await renderDraft(uuid, post));
+  return sendSaved(res, uuid, post, by);
 }
 
 // POST /ghost/social-preview/<uuid>/custom {channel, text}: save (or with an empty text, remove) a channel's own
-// text. Answers with the re-rendered page, which the page swaps that channel's cards from.
-async function saveCustomText(req, res, uuid) {
+// text. Answers with the re-rendered page, which the page swaps that channel's cards from (a script's save: { ok }).
+async function saveCustomText(req, res, uuid, by) {
   const json = (code, body) => sendJson(res, code, body);
   const body = await readJson(req, res);
   if (!body) return;
@@ -512,7 +552,7 @@ async function saveCustomText(req, res, uuid) {
   await setCustom(post.id, channel, text);
   if (hit) hit.html = null;
   log(`social preview: ${text ? 'saved' : 'removed'} modified ${channel} text for "${post.title}"`);
-  return sendPage(res, await renderDraft(uuid, post));
+  return sendSaved(res, uuid, post, by);
 }
 
 // The Social queue page (/ghost/social-preview/): on its first page the posts still to come (scheduled, soonest first;
@@ -594,13 +634,22 @@ export async function serveDraftPreview(req, res, p, sharer = { sharing: new Set
     return res.writeHead(503, headers).end(draftPage('Social previews are off',
       'The bridge needs GHOST_API_URL and GHOST_ADMIN_API_KEY (a Ghost custom integration\'s Admin API key).'));
   }
+  const m = new RegExp(`^${DRAFT_BASE}/${UUID}/(custom|frame|cover|cover-upload|listen|sticker|story-at|story-caption|hook|extras|share)?$`).exec(p) || new RegExp(`^${DRAFT_BASE}/${UUID}()$`).exec(p);
+  // A post's saves (not Share again now, not the pages) also take an Admin API token in place of the cookie: a script
+  // setting a draft up. A request that sends one is judged by it alone
+  const token = m?.[2] && m[2] !== 'share' && req.method === 'POST' ? adminToken(req) : null;
   let staff;
-  try { staff = await staffSignedIn(req); } catch (e) {
+  try { staff = token == null ? await staffSignedIn(req) : await tokenAccepted(token); } catch (e) {
     log(`social preview: ${e.message}`);
+    if (token != null) return sendJson(res, 502, { error: `couldn't check the token with Ghost: ${e.message}` });
     return res.writeHead(502, headers).end(draftPage('Couldn\'t check your sign-in', e.message));
   }
   if (!staff) {
-    if (req.method === 'POST') return sendJson(res, 401, { error: 'sign in to Ghost Admin in this browser, then reload' });
+    if (token != null) return sendJson(res, 401, { error: 'Ghost didn\'t accept that Admin API token' });
+    if (req.method === 'POST') {
+      return sendJson(res, 401, { error: adminToken(req) == null ? 'sign in to Ghost Admin in this browser, then reload'
+        : 'an Admin API token is only taken by a post\'s saves: this needs Ghost Admin\'s sign-in' });
+    }
     return res.writeHead(401, headers).end(previewPage('Sign in to Ghost Admin', '<h1>Sign in to Ghost Admin</h1>'
       + '<p>Social previews are only for the site\'s staff. <a href="/ghost/">Sign in to Ghost Admin</a> in this browser, then reload this page.</p>'));
   }
@@ -625,16 +674,16 @@ export async function serveDraftPreview(req, res, p, sharer = { sharing: new Set
       return res.writeHead(502, headers).end(draftPage('Couldn\'t load the posts', e.message));
     }
   }
-  const m = new RegExp(`^${DRAFT_BASE}/${UUID}/(custom|frame|cover|cover-upload|listen|sticker|story-at|story-caption|hook|extras|share)?$`).exec(p) || new RegExp(`^${DRAFT_BASE}/${UUID}()$`).exec(p);
   if (m?.[2] && req.method === 'POST') {
-    // saves come from the preview page itself: a page on another site can't make your browser send one
-    if (req.headers.origin !== await ghostSiteOrigin()) return sendJson(res, 403, { error: 'wrong origin' });
+    // saves come from the preview page itself: a page on another site can't make your browser send one (nor a token:
+    // tokenAccepted)
+    if (token == null && req.headers.origin !== await ghostSiteOrigin()) return sendJson(res, 403, { error: 'wrong origin' });
     if (m[2] === 'share') return shareAgain(req, res, m[1], sharer);
     // each save goes in the popover's history (the page itself says it at once)
     const what = SAVED[m[2]] || 'the text';
     const finish = busy('save', `Saving ${what}`, { uuid: m[1] });
     try {
-      await ({ frame: saveFrame, cover: saveCover, 'cover-upload': uploadCover, listen: saveListen, sticker: saveSticker, 'story-at': saveStoryAt, 'story-caption': saveStoryCaption, hook: saveHook, extras: saveExtras }[m[2]] || saveCustomText)(req, res, m[1]);
+      await ({ frame: saveFrame, cover: saveCover, 'cover-upload': uploadCover, listen: saveListen, sticker: saveSticker, 'story-at': saveStoryAt, 'story-caption': saveStoryCaption, hook: saveHook, extras: saveExtras }[m[2]] || saveCustomText)(req, res, m[1], { token: token != null });
     } finally {
       // (the post's title once the save has read it: the same words for a run of saves, so they make one line)
       const code = res.statusCode || res.status;
