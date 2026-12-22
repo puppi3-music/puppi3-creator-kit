@@ -175,20 +175,33 @@ other eight (Page and Security included), and everything the dashboards share (f
   site runs its own): the queries expect stream labels `site` (`puppi3` here; one Loki can hold several sites' logs),
   `router` (`none` = no route matched), `status_class` (`4xx`...), `signin` (`staff`, `magic_link_request`,
   `magic_link_used`, `postiz`, `grafana`, `none`: the access-log sidecar's `SIGNINS`, sorted), and the JSON line itself
-  for the rest (`| json`; `xip="[\"request_X-Real-Ip\"]"` for a header field, whose `-` a bare name can't hold).
+  for the rest (`| json`; a header field's `-` becomes `_`: `request_X_Real_Ip`).
   The visitor's address = Cloudflare's `CF-Connecting-IP` when the line has one, else `X-Real-Ip` (`| label_format
-  ip="{{ or .cfip .xip }}"`, tables and the magic-link rule alike): X-Real-Ip is the visitor only when real-ip trusted
+  ip=…`, tables and the magic-link rule alike): X-Real-Ip is the visitor only when real-ip trusted
   the sender, and a router that rewrites the source address on its port forward makes every request look like its own
   (seen on a real site: all from the router, country set). CF-Connecting-IP can be written by a request made straight
   to the server, so it's believable only while Traefik sees Cloudflare's addresses; the descriptions say so.
-  Variables `router` (Loki label values) and `address` (a textbox, `|= "$address"` on every query: empty = all).
+  Variables, on every query: `router` (Loki label values), `address` (a textbox, `|= "$address"`: empty = all), `from`
+  (through Cloudflare or not: `request_Cf_Connecting_Ip=~"$from"`), `cancelled` (499s, hidden unless asked for: a
+  browser that stopped waiting, mostly Grafana's own panels) and `filters` (ad hoc: what a click sets).
+  The log explorer under the tiles: volume by status (1115), the lists Status, Site, Page, Browser (1116-1119, each
+  value a link adding `var-filters=<field>|=|<value>`) and the log (1114: its fields' + and − set the same filters).
+  Grafana puts a filter after a query's parser, so every query parses the whole line (`| json`, never `| json x="…"`:
+  a filter on a field it didn't take out matches nothing), and none may hold an operator between two queries (`or
+  vector(0)`, `+`): Grafana 13.2.3 then repeats the query inside itself, a parse error. Zeros come from a query of
+  their own (`Z`, `vector(0)`) added by calculateField (1104, 1107). A value with a `|` in it is cut there by the link;
+  the log's + takes it whole.
   Tiles over `$__range`; charts a rolling hour's count at each step (`count_over_time(...[1h])`, min interval 5m, axis
   "in the hour before"; "worked vs failed" `or vector(0)`). Not an hourly step: Grafana aligns a range query's steps to
   their size, so the hour under way is drawn at the next full hour, in the future ("Data outside time range" on a new
   log). Tables: `noValue` 0 only for number columns (byType), a blank Country = "– (not through Cloudflare)"; tables Top addresses (instant queries joined by `merge`: lines,
-  failed sign-ins, magic links asked for) and Top countries; Latest failed staff sign-ins (a log query in a table:
-  `extractFields` on Line, `filterFieldsByName`, `organize`); the log itself (`line_format`). "Failed" everywhere = a
-  4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or status != "403"`).
+  failed sign-ins, magic links asked for) and Top countries; Latest sign-ins (1113, a log query in a
+  table: `extractFields` on `labels`, `filterFieldsByName`, `organize`; every kind, worked or not, its Result a
+  `label_format`: Loki's templates have no regexMatch, hence `hasPrefix`). "Signed in" (1111, 1112) = staff, Postiz and
+  Grafana sign-ins answered 2xx/3xx, not sign-outs (DELETE) or password resets. A row's cells all link to the log on its
+  own (`viewPanel=panel-1114`) with that row's address, country, or one request (its `time`, a hidden column, and
+  address); Grafana makes no link on an empty value (no country). "Failed" everywhere = a
+  4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or DownstreamStatus != "403"`).
 - Its rules: alerts.yml's "puppi3 security" group: more than 5 refused staff sign-ins in 15 minutes, more than 10
   magic links asked for from one address in an hour, and no line at all in 6 hours (no data = alerting).
 - The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid) is always off for the kit and cloud
