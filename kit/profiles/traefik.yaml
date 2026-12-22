@@ -1,5 +1,5 @@
-# Traefik: always on. Its plugins from the repo; its dynamic files are in the site's data folder (kit.sh copies the
-# kit's in as kit-*.yml on every run), next to any routes of the site's own.
+# Traefik: always on. Its plugins and the access log's script from the repo; its dynamic files are in the site's
+# data folder (kit.sh copies the kit's in as kit-*.yml on every run), next to any routes of the site's own.
 # Host ports: only the web ones (HTTP_PORT, HTTPS_PORT, for a machine where 80 or 443 is taken); the dashboard is
 # at traefik.<LAN_DOMAIN>, never on a port of its own that would skip lan-only.
 # Each container's log is kept to 5 files of 10 MB (as Kubernetes does), then the oldest goes (Docker keeps all of
@@ -21,3 +21,7 @@ services:
       - ./plugins-local:/plugins-local:ro
   docker-proxy:
     logging: *logs
+  access-log:
+    logging: *logs
+    volumes:
+      - ./access-log.sh:/access-log.sh:ro

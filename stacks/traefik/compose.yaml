@@ -54,6 +54,30 @@ services:
       # Cloudflare Turnstile's check on sign-ups and sign-ins (dynamic/puppi3.yml's signup route, only with both
       # TURNSTILE_* keys below): the same, a restart for plugin changes.
       - --experimental.localPlugins.turnstile.moduleName=creatorkit/turnstile
+      # The access log, for security: every request as JSON into the in-memory access-log-raw volume, from which
+      # the access-log service below keeps only errors (4xx/5xx) and sign-in attempts, in DATA_DIR/traefik/logs/,
+      # 14 days. A line has the visitor's address as real-ip left it (request_X-Real-Ip; on a route without real-ip
+      # that's the connecting address, so request_Cf-Connecting-Ip too, to be believed only when ClientAddr is
+      # Cloudflare's). Read at Traefik's start: a change here needs the stack recreated.
+      - --accesslog=true
+      - --accesslog.filepath=/raw/access.log
+      - --accesslog.format=json
+      # X-Forwarded-For's leftmost address when the sender is trusted: anyone can write one, so it's left out
+      - --accesslog.fields.names.ClientHost=drop
+      - --accesslog.fields.names.StartLocal=drop
+      # The whole query string: magic links carry their sign-in token in it
+      - --accesslog.fields.queryparameters.defaultmode=drop
+      # Headers: none but these (Cookie, Authorization & co. named too, so a changed default can't let them in)
+      - --accesslog.fields.headers.defaultmode=drop
+      - --accesslog.fields.headers.names.User-Agent=keep
+      - --accesslog.fields.headers.names.X-Real-Ip=keep
+      - --accesslog.fields.headers.names.CF-Connecting-IP=keep
+      - --accesslog.fields.headers.names.CF-IPCountry=keep
+      - --accesslog.fields.headers.names.CF-Ray=keep
+      - --accesslog.fields.headers.names.Cookie=drop
+      - --accesslog.fields.headers.names.Set-Cookie=drop
+      - --accesslog.fields.headers.names.Authorization=drop
+      - --accesslog.fields.headers.names.Proxy-Authorization=drop
     ports:
       - 80:80
       - 443:443
@@ -81,6 +105,7 @@ services:
       - ${DATA_DIR:?set it in the site's profile}/traefik/letsencrypt:/letsencrypt
       - ${DATA_DIR:?set it in the site's profile}/traefik/dynamic:/dynamic
       - ${DATA_DIR:?set it in the site's profile}/traefik/plugins-local:/plugins-local:ro
+      - access-log-raw:/raw
     networks:
       - proxy
       - monitoring
@@ -106,6 +131,31 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - docker-api
+
+  # The access log's sift (access-log.sh): once a minute, Traefik's lines from access-log-raw, only the errors and
+  # sign-in attempts kept, one file a day (UTC) in DATA_DIR/traefik/logs/ (root only), 14 days. No network, nothing
+  # writable but those two. If it stops, the site is fine: Traefik's writes fail once the volume is full.
+  access-log:
+    image: busybox:1.37.0
+    restart: unless-stopped
+    command: [sh, /access-log.sh]
+    environment:
+      - KEEP_DAYS=14
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=64m,mode=0700   # its copy of a minute's lines: as big as access-log-raw
+    volumes:
+      - ${DATA_DIR:?set it in the site's profile}/traefik/access-log.sh:/access-log.sh:ro
+      - ${DATA_DIR:?set it in the site's profile}/traefik/logs:/logs
+      - access-log-raw:/raw
+
+volumes:
+  # Every request's line, for at most a minute, in memory only (never on disk)
+  access-log-raw:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64m,mode=0700"}
 
 networks:
   proxy:

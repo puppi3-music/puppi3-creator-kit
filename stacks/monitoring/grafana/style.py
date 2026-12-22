@@ -25,7 +25,8 @@ DASHBOARDS = os.path.join(HERE, 'provisioning', 'dashboards', 'json', 'site')
 # listed).
 NAV = [('puppi3-overview', 'Overview'), ('puppi3-health', 'Health'), ('puppi3-traffic', 'Traffic'),
        ('puppi3-growth', 'Growth'), ('puppi3-members', 'Members & Newsletters'),
-       ('puppi3-content', 'Content & Engagement'), ('puppi3-social', 'Social'), ('puppi3-platforms', 'Platforms')]
+       ('puppi3-content', 'Content & Engagement'), ('puppi3-social', 'Social'), ('puppi3-platforms', 'Platforms'),
+       ('puppi3-security', 'Security')]
 EXTRA_NAV = {'puppi3-post': '**▸ ${label} post**', 'puppi3-page': '**▸ Page: ${page:text}**'}  # outside NAV: marked after the list
 NAV_PANEL_ID = 9000
 KEEP_TIME = '?${__url_time_range}'  # the header nav's links carry the time range, like the top links

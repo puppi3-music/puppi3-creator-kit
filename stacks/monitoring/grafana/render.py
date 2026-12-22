@@ -128,7 +128,11 @@ OFF = {
                r'job="puppi3-pets"', r"postiz-ghost-bridge", r"puppi3_"],
     "live": [r"tinyice_", r"_live_(stalls|reconnects)", r"@LIVE_HOST@", r"/live\.json"],
     "pets": [r"puppy_pets", r"/pets\.json"],
+    # the access log in Loki (Security and its alert rules): the kit has no Loki yet, so always off there
+    "security": [r'"(uid|name|datasourceUid)": "loki-access"', r"datasourceUid: loki-access\b"],
 }
+# parts no kit site has ever had: their rules are dropped but not listed under deleteRules (nothing to delete)
+NEVER_IN_KIT = {"security"}
 # what the kit's swaps rename, so none may be left (the site's own values are placeholders: private_check)
 LEFTOVERS_KIT = [r"puppi3", r"Puppi3", r"website-"]
 # and on Kubernetes, what only Docker has
@@ -205,7 +209,7 @@ def kit_values(paths, cloud=False):
     p = v.get("ID_PREFIX") or sys.exit("render: the profile has no ID_PREFIX")
     host = v.get("SITE_HOST") or sys.exit("render: the profile has no SITE_HOST")
     modules = {m.strip() for m in v.get("MODULES", "").split(",") if m.strip()}
-    off = {m for m in ("analytics", "social", "live") if m not in modules}
+    off = {m for m in ("analytics", "social", "live") if m not in modules} | {"security"}
     if v.get("PETS", "false") != "true" or "social" in off:
         off.add("pets")
     networks = {n.strip() for n in v.get("NETWORKS", "").split(",") if n.strip()}  # empty = all
@@ -263,9 +267,9 @@ def kit_swap(value, k):
     return value
 
 
-def is_off(thing, k):
+def is_off(thing, k, off=None):
     text = json.dumps(thing) if not isinstance(thing, str) else thing
-    return any(re.search(pat, text) for part in k["off"] for pat in OFF[part])
+    return any(re.search(pat, text) for part in (k["off"] if off is None else off) for pat in OFF[part])
 
 
 def net_off(net, k):
@@ -345,7 +349,8 @@ def kit_alerts(text, k):
         body = "".join(b)
         m = re.match(r"      - uid: puppi3-stats-([a-z]+)", body)
         if body.startswith("      - uid:") and (is_off(body, k) or (m and net_off(m.group(1), k))):
-            dropped.append(kit_swap(re.match(r"      - uid: (\S+)", body).group(1), k))
+            if is_off(body, k, k["off"] - NEVER_IN_KIT) or (m and net_off(m.group(1), k)):
+                dropped.append(kit_swap(re.match(r"      - uid: (\S+)", body).group(1), k))
             # keep the comment lines that introduce the next rule or section
             keep = []
             for line in reversed(b):
