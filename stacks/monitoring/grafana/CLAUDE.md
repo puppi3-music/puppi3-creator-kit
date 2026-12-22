@@ -130,7 +130,7 @@ other eight (Page and Security included), and everything the dashboards share (f
 - Overview, Traffic and Growth have annotations "Ghost posts" (MySQL) and "Social posts" (Postiz) (their links open Post:
   `9-post/CLAUDE.md`).
 - All 11 dashboards share the header nav and top links (Post and Page too, though not listed in them; Overview, Health, Traffic, Growth, Members, Content, Social, Platforms, Security).
-- Page (`10-page.json`, uid puppi3-page, classic; not in the nav: style.py's `EXTRA_NAV` marks "Page: ${page:text}"):
+- Page (`10-page.json`, uid puppi3-page, classic; not in the nav: style.py's `EXTRA_NAV` marks it "Page"):
   one site page, from the bridge's `GET /page.json` (`stacks/postiz/ghost-bridge/stats/CLAUDE.md`). `page` dropdown (page.json `pages`,
   custom values allowed: links pass `var-page=<path>`), hidden `rules` (page.json?path=); tiles Posts that led here
   (`$count(posts[key != "ghost"])`), Visitors to the page (Tinybird `api_kpis?pathname=`, as Post's 11), …of them from the

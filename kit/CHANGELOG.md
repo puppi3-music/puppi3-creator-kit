@@ -99,6 +99,15 @@ settings had to change. Its log may show a new warning about post-quantum TLS op
 
 **Restarts:** Traefik, a few seconds without the site (the same restart as above).
 
+### Grafana: the Page dashboard's top bar says just "Page"
+
+It used to repeat the page's address, which comes from the link that opened the dashboard, so a link made by someone
+else could put text of their own in the bar. The page is still named in the dashboard's Page menu.
+
+**Your site:** the usual update.
+
+**Restarts:** none.
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
