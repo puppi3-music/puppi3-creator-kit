@@ -80,6 +80,16 @@ there, then restart that deployment.
 
 **Restarts:** TinyIce, a few seconds, at the update and again after the line: a stream running then is cut off.
 
+### Your own Traefik middlewares on Postiz and the social previews
+
+`SITE_MIDDLEWARES` adds middlewares of your own (your response headers, for example) to the site's pages.
+`SOCIAL_MIDDLEWARES` in `site.env` now does the same for Postiz and the drafts' social previews. It's a comma list too, but
+each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know makes those pages answer 404.
+
+**Your site:** the usual update; nothing changes unless you set it.
+
+**Restarts:** none, or Postiz and the bridge once if you set it.
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:

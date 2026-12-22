@@ -82,7 +82,8 @@ as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only
   on the same templates (e.g. a staging copy): `ENTRYPOINT`, `TLS_RESOLVER=none` (no tls block; `self` = a tls block
   with no resolver, https on Traefik's own certificate, for `kit/test.sh`; label routers then log "nonexistent
   certificate resolver" and still work), `*_UPSTREAM` (Ghost, analytics, Tinybird, bridge addresses),
-  `SITE_MIDDLEWARES`/`ADMIN_MIDDLEWARES` (extra middlewares on Ghost's router / an added `/ghost/` router),
+  `SITE_MIDDLEWARES`/`ADMIN_MIDDLEWARES` (extra middlewares on Ghost's router / an added `/ghost/` router;
+  `SOCIAL_MIDDLEWARES`, on Postiz's and the social previews', is the postiz stack's labels', with `@file`),
   `UPSTREAM_PROXY` (real-ip believes that proxy's `X-Real-Ip`: the realip plugin's `header` option, default
   `CF-Connecting-IP`). `cf` = Cloudflare's DNS challenge (`CLOUDFLARE_DNS_API_TOKEN`), `le` = Let's Encrypt's TLS
   challenge (can't pass Cloudflare's proxy).

@@ -7,6 +7,8 @@
 {{- $id := env "ID_PREFIX" | default "puppi3" }}
 {{- $resolver := env "TLS_RESOLVER" | default "cf" }}
 {{- $ep := env "ENTRYPOINT" | default "https" }}
+{{- /* the site's own middlewares on Postiz and the previews, as in the stack's labels (my-headers@file) */}}
+{{- $mw := env "SOCIAL_MIDDLEWARES" | splitList "," | compact }}
 http:
   routers:
     # real-ip: Postiz's sign-in limits see the visitor's real address
@@ -14,7 +16,7 @@ http:
       rule: "Host(`{{ $postiz }}`)"
       entryPoints: [{{ $ep }}]
       service: postiz
-      middlewares: [cloudflare-only, real-ip]
+      middlewares: [cloudflare-only, real-ip{{ range $mw }}, "{{ trim . }}"{{ end }}]
 {{- if ne $resolver "none" }}
       tls:{{ if eq $resolver "self" }} {}{{ else }}
         certResolver: {{ $resolver }}{{ end }}
@@ -37,7 +39,7 @@ http:
       entryPoints: [{{ $ep }}]
       service: postiz-ghost-bridge
       priority: 100
-      middlewares: [cloudflare-only]
+      middlewares: [cloudflare-only{{ range $mw }}, "{{ trim . }}"{{ end }}]
 {{- if ne $resolver "none" }}
       tls:{{ if eq $resolver "self" }} {}{{ else }}
         certResolver: {{ $resolver }}{{ end }}

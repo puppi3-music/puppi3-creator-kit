@@ -21,7 +21,8 @@ the settings it passes, and Postiz.
   (Search Console's default property, the host lists' default), `SITE_NAME` (weekly summary's title), `ID_PREFIX`
   (Grafana uids `<ID_PREFIX>-overview`/`-post` in the notices' buttons; `METRIC_PREFIX` = it with `-` as `_`, the
   `/metrics` counters `<prefix>_puppy_pets_total`, `_link_clicks_total`, `_live_*`, `_stats_*`; the Social preview router
-  `<ID_PREFIX>-social-preview`, a compose label), `SITE_HOSTS` (the site's
+  `<ID_PREFIX>-social-preview`, a compose label; it and Postiz's router also take the site's own middlewares from
+  `SOCIAL_MIDDLEWARES`, a comma list with their provider, `my-headers@file`; empty = none), `SITE_HOSTS` (the site's
   names: links there are its pages, not clicks off it; compose adds staging's), `LIVE_HOSTS` ("Live stream" clicks),
   `PETS` (false: `/.puppy/pets`, `/pets.json` and the counter all 404/absent), `NETWORKS` (empty = all; a network left
   out is off like its `<NAME>_STATS=false`: `networkOn`, in `collector()` and IG/YT/SC's flags), `GRAFANA_URL` (empty =

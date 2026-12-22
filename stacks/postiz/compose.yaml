@@ -67,8 +67,9 @@ services:
       - traefik.http.routers.postiz.entrypoints=https
       - traefik.http.routers.postiz.tls.certresolver=${TLS_RESOLVER:-cf}
       # cloudflare-only (traefik/dynamic/cloudflare-only.yml), then real-ip (real-ip.yml): Postiz sees the visitor's real
-      # address, not one a visitor put in front of X-Forwarded-For (its sign-in limits count by address)
-      - traefik.http.routers.postiz.middlewares=cloudflare-only@file,real-ip@file
+      # address, not one a visitor put in front of X-Forwarded-For (its sign-in limits count by address). Then the site's
+      # own, if any: SOCIAL_MIDDLEWARES in its profile, a comma list with their provider (my-headers@file)
+      - traefik.http.routers.postiz.middlewares=cloudflare-only@file,real-ip@file${SOCIAL_MIDDLEWARES:+,}${SOCIAL_MIDDLEWARES:-}
       - traefik.http.services.postiz.loadbalancer.server.port=5000
     # The page and the API (any answer under 500; the API's 401 without a key is fine): a backend that died while the
     # page still loads (started before Redis, after a power cut) shows as unhealthy. Docker doesn't restart an unhealthy
@@ -306,7 +307,7 @@ services:
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.priority=100
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.entrypoints=https
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.tls.certresolver=${TLS_RESOLVER:-cf}
-      - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.middlewares=cloudflare-only@file
+      - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.middlewares=cloudflare-only@file${SOCIAL_MIDDLEWARES:+,}${SOCIAL_MIDDLEWARES:-}
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.service=postiz-ghost-bridge
       - traefik.http.services.postiz-ghost-bridge.loadbalancer.server.port=8080
     # Traefik routes to it only once healthy, so it's checked often (a wget, cheap)
