@@ -90,6 +90,15 @@ each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know
 
 **Restarts:** none, or Postiz and the bridge once if you set it.
 
+### Traefik 3.7.23
+
+Traefik goes from 3.7.13 to 3.7.23, the newest 3.7, with its security and bug fixes. Nothing in the kit's routes or
+settings had to change. Its log may show a new warning about post-quantum TLS options; it's harmless.
+
+**Your site:** the usual update.
+
+**Restarts:** Traefik, a few seconds without the site (the same restart as above).
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:

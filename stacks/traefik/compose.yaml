@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.7.13   # pinned; to upgrade, read the release notes, change the tag, then stop and start the stack
+    image: traefik:v3.7.23   # pinned; to upgrade, read the release notes, change the tag, then stop and start the stack
     restart: unless-stopped
     container_name: traefik
     extra_hosts:

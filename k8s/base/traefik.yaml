@@ -31,7 +31,7 @@ spec:
         # fsGroup makes the volume's files group-readable (660) each time a new pod mounts it, and Traefik leaves out
         # its Let's Encrypt resolvers unless their files are 600
         - name: acme-permissions
-          image: traefik:v3.7.13   # the same as Traefik's, below
+          image: traefik:v3.7.23   # the same as Traefik's, below
           command: [sh, -c, 'for f in /letsencrypt/*.json; do [ ! -e "$f" ] || chmod 600 "$f"; done']
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -44,7 +44,7 @@ spec:
             - {name: acme, mountPath: /letsencrypt}
       containers:
         - name: traefik
-          image: traefik:v3.7.13   # the same as stacks/traefik/compose.yaml (k8s/test/image-pins.py)
+          image: traefik:v3.7.23   # the same as stacks/traefik/compose.yaml (k8s/test/image-pins.py)
           args:
             - --ping=true
             - --api.dashboard=true

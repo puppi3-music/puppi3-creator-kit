@@ -1,6 +1,6 @@
 # stacks/traefik/
 
-Traefik in front of everything (pinned `v3.7.13`, ports 80/443, a file provider watching `dynamic/`, the local plugins
+Traefik in front of everything (pinned `v3.7.23`, ports 80/443, a file provider watching `dynamic/`, the local plugins
 in `plugins-local/`). In a kit site, `kit/kit.sh` copies the `dynamic/` files into the site's `data/traefik/dynamic/`
 as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`), beside the site's own `lan-only.yml` (`kit/setup.sh` writes it).
 
