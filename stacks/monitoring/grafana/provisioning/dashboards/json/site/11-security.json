@@ -2,7 +2,7 @@
   "id": null,
   "uid": "puppi3-security",
   "title": "puppi3 · Security",
-  "description": "Traefik's access log for @SITE_HOST@ and the NAS's other routes: only errors (4xx/5xx) and sign-in attempts are kept, 14 days (visitors' addresses). From Loki (datasource loki-access). Alerts for failed staff sign-ins and magic-link floods go to ntfy (Alerting, folder \"@SITE_NAME@\").",
+  "description": "Traefik's access log for @SITE_HOST@ and the NAS's other routes: only errors (4xx/5xx) and sign-in attempts are kept, 14 days (visitors' addresses). From Loki (datasource loki-access). Staff sessions and member sign-ins come from Ghost's database (ghost-mysql). Alerts for failed staff sign-ins and magic-link floods go to ntfy (Alerting, folder \"@SITE_NAME@\").",
   "tags": [
     "puppi3",
     "security"
@@ -2619,6 +2619,232 @@
           }
         }
       ],
+      "links": []
+    },
+    {
+      "id": 1120,
+      "type": "table",
+      "title": "Staff sessions",
+      "description": "Who is signed in to Ghost admin right now, one row per browser, whatever the time range: the email, the address and browser they signed in with, and when. An address or browser you don't know = change that person's password in Ghost: it signs them out everywhere but the browser it's changed in, which then shows here without an address. A session lasts until they sign out or the password changes; the browser itself forgets it after 6 months, but its row stays. Sign-ins still waiting for the emailed code aren't here (Latest sign-ins has them: Code emailed). Click a row for everything from its address in the log, which goes back 14 days.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 14,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT signed_in AS `Signed in`, email AS Email, ip AS Address, browser AS `Browser (user agent)`\nFROM grafana_views.staff_sessions\nORDER BY signed_in DESC\nLIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Everything from this address",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=now-14d&to=now&var-address=${__data.fields[\"Address\"]:percentencode}",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signed in"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Email"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Signed in",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
+      "links": []
+    },
+    {
+      "id": 1121,
+      "type": "table",
+      "title": "Latest member sign-ins",
+      "description": "Members who signed in (or up) in the time range, newest first, by the link or the code in their email. First seen in = the country and region Ghost saved when it first saw them, not where they are now. Ghost keeps no address with a member's sign-in and no list of who is signed in, so clicking a row opens the log at that moment instead: the links opened from 5 seconds before to 10 after. It's a match by time only, so two members in the same few seconds both show. The log goes back 14 days.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 77,
+        "w": 10,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT e.created_at AS Time, m.email AS Email,\n  NULLIF(CONCAT_WS(', ', JSON_VALUE(m.geolocation, '$.region'), JSON_VALUE(m.geolocation, '$.country')), '') AS `First seen in`,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', e.created_at) - 5) * 1000 AS log_from,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', e.created_at) + 10) * 1000 AS log_to\nFROM members_login_events e\nJOIN members m ON m.id = e.member_id\nWHERE $__timeFilter(e.created_at)\nORDER BY e.created_at DESC\nLIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "The log at that moment",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=${__data.fields[\"log_from\"]:raw}&to=${__data.fields[\"log_to\"]:raw}&var-filters=signin%7C%3D%7Cmagic_link_used",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_from"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_to"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
       "links": []
     }
   ]

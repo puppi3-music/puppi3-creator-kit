@@ -24,6 +24,14 @@ and its data is in `GHOST_DATA_DIR`, which `kit/kit.sh` sets: the site folder's 
   trimmed" passed on it (then `TINYBIRD_TRIED`). If a new image's files don't match, the script logs it and starts
   the image unchanged; `PYTHON_CPU_COUNT=2` then keeps it at one CSV worker.
 - `grafana-ro.sh`: Grafana's read-only MySQL login. `grafana_ro` has SELECT on only the tables in its `TABLES`, never
-  users, sessions, api_keys or settings (the monitoring module's `grants.sh` uses its `--sql`).
-  `stacks/monitoring/grafana/ro-tables.py --check` keeps the dashboards to that list. Restart Grafana after a grant
-  change: pooled connections keep their old rights until they reconnect.
+  users, sessions, api_keys, tokens or settings, and on the views in `VIEWS` (the monitoring module's `grants.sh` uses
+  its `--sql`, tables and views). `stacks/monitoring/grafana/ro-tables.py --check` keeps the dashboards to those lists.
+  No Grafana restart after a grant change: MySQL applies table grants to open connections at their next query (tested).
+  A view shows only the harmless columns of a table that must stay closed; it runs with its maker's rights (`SQL
+  SECURITY DEFINER`). Views live in `grafana_views`, not Ghost's database: there a dump (staging's refresh,
+  `k8s/migrate`) would carry the view with its definer, which a managed MySQL refuses.
+  `staff_sessions` = who's signed in to Ghost admin (email, ip, browser, signed_in). In Ghost 6.69: signing out keeps the
+  row and only drops `user_id` from `session_data`; a sign-in waiting for its emailed code has no `verified`; Ghost
+  goes on accepting a session past its cookie's 6 months; a password change ends all that person's sessions but the
+  one it's made in, which gets a new row with no ip or user_agent. `ip` is `req.ip`, the leftmost X-Forwarded-For
+  entry (Ghost trusts every proxy): the visitor's, because `real-ip` (`stacks/traefik/CLAUDE.md`) sets it.

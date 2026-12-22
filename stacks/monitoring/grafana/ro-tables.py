@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The tables of Ghost's database that the dashboards and alert rules read (MySQL queries on
-ghost-mysql), against the ones grafana_ro may read (TABLES in stacks/ghost/grafana-ro.sh).
+ghost-mysql), against the ones grafana_ro may read (TABLES and VIEWS in stacks/ghost/grafana-ro.sh).
 
   python3 stacks/monitoring/grafana/ro-tables.py           list them
   python3 stacks/monitoring/grafana/ro-tables.py --check   fail if a query reads a table grafana_ro can't, or takes a dashboard
@@ -30,9 +30,9 @@ def tables(sql):
     ctes = {n.lower() for n in re.findall(r'(?:\bwith|,)\s*(?:recursive\s+)?`?(\w+)`?\s+as\s*\(', sql, re.I)}
     found = set()
     # FROM/JOIN a [x], b [y]: each name after FROM or JOIN, and after a comma that follows a table and alias
-    for m in re.finditer(r'\b(?:from|join)\s+((?:`?\w+`?(?:\s+(?:as\s+)?(?!on\b|where\b|join\b|left\b|inner\b|group\b|order\b|limit\b)\w+)?\s*,\s*)*`?\w+`?)', sql, re.I):
+    for m in re.finditer(r'\b(?:from|join)\s+((?:[\w`.]+(?:\s+(?:as\s+)?(?!on\b|where\b|join\b|left\b|inner\b|group\b|order\b|limit\b)\w+)?\s*,\s*)*[\w`.]+)', sql, re.I):
         for part in m.group(1).split(','):
-            name = part.strip().split()[0].strip('`').lower()
+            name = part.strip().split()[0].replace('`', '').lower()   # a view is db.name
             # dual and JSON_TABLE(...) (Page's members by network) read no table
             if name not in ctes and name not in ('dual', 'json_table') and not name.startswith('information_schema'):
                 found.add(name)
@@ -99,10 +99,14 @@ def unsafe_variables(sql):
 
 def granted():
     with open(GRANTS) as fh:
-        m = re.search(r'^TABLES="([^"]*)"', fh.read(), re.M)
-    if not m:
-        sys.exit(f'ro-tables: no TABLES="..." in {os.path.relpath(GRANTS, ROOT)}')
-    return set(m.group(1).split())
+        script = fh.read()
+    names = set()
+    for var in ('TABLES', 'VIEWS'):
+        m = re.search(rf'^{var}="([^"]*)"', script, re.M)
+        if not m:
+            sys.exit(f'ro-tables: no {var}="..." in {os.path.relpath(GRANTS, ROOT)}')
+        names |= set(m.group(1).split())
+    return names
 
 
 def main():

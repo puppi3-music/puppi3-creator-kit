@@ -26,7 +26,7 @@ other eight (Page and Security included), and everything the dashboards share (f
   `python3 stacks/monitoring/grafana/parts.py split <export.json> stacks/monitoring/grafana/provisioning/dashboards/json/site/<n>-<name>`
   (rewrites only changed parts, removes gone ones). To make another v2 dashboard a folder: `parts.py split <its .json>`
   (removes the file).
-- `tests/`: parts.py's and render.py's (`python3 -m unittest discover -s stacks/monitoring/grafana/tests`; `kit/check.sh`
+- `tests/`: parts.py's, render.py's and ro-tables.py's (`python3 -m unittest discover -s stacks/monitoring/grafana/tests`; `kit/check.sh`
   runs them, and GitHub with it): each folder dashboard is exactly what `split` writes, split and build round-trip, a
   broken folder names what's wrong; a kit render (made-up site `radio.test`, ID_PREFIX `test-radio`) fills every
   placeholder and leaves no `puppi3`, networks and modules switched off drop their rows, rules (listed in `deleteRules`)
@@ -97,7 +97,7 @@ other eight (Page and Security included), and everything the dashboards share (f
   dashboard ("JSON.parse: bad escaped character"): regexes there go without backslashes (`[.]`, as the bridge's `sources`).
 - Infinity's `a ? b : c ? d : e` doesn't chain: parenthesise each nested branch.
 - Infinity frames come A-Z: an `organize` transformation sets the column order wherever it matters.
-- MySQL: `grafana_ro` may read only the tables in `TABLES` of `stacks/ghost/grafana-ro.sh` (`stacks/ghost/CLAUDE.md`).
+- MySQL: `grafana_ro` may read only the tables in `TABLES` and the views in `VIEWS` of `stacks/ghost/grafana-ro.sh` (`stacks/ghost/CLAUDE.md`).
   `stacks/monitoring/grafana/ro-tables.py --check` (pre-commit hook) fails when a ghost-mysql query in the dashboards
   or alert rules reads a table not listed (a new one: add it, rerun the script; else "query failed"). Variables in MySQL SQL go only as `"${x:percentencode}"`
   (URL-encoded in a double-quoted literal: never a raw `"` or `\`), decoded in the query by a `WITH v AS (SELECT REPLACE(...))`
@@ -202,9 +202,15 @@ other eight (Page and Security included), and everything the dashboards share (f
   own (`viewPanel=panel-1114`) with that row's address, country, or one request (its `time`, a hidden column, and
   address); Grafana makes no link on an empty value (no country). "Failed" everywhere = a
   4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or DownstreamStatus != "403"`).
+- Two tables from Ghost's MySQL under it. Staff sessions (1120): the view `grafana_views.staff_sessions`
+  (`stacks/ghost/CLAUDE.md`), whatever the time range; a row opens the log on its address over 14 days. Latest member
+  sign-ins (1121): `members_login_events` + `members`, in the time range. Ghost keeps no list of members signed in (only
+  their cookie) and no address with a sign-in; `members.geolocation` is where it first saw them. So a row opens the log
+  from 5 s before to 10 after (`log_from`/`log_to`, hidden columns, epoch ms), filtered on `signin=magic_link_used`: a link
+  and an emailed code both end in `GET /members/?token=`. The email is never joined to an address in a query.
 - Its rules: alerts.yml's "puppi3 security" group: more than 5 refused staff sign-ins in 15 minutes, more than 10
   magic links asked for from one address in an hour, and no line at all in 6 hours (no data = alerting).
-- The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid) is always off for the kit and cloud
+- The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid, and any panel linking into Security's log) is always off for the kit and cloud
   profiles, so the dashboard goes (with its nav links) and so do its rules, which `NEVER_IN_KIT` keeps out of
   `deleteRules` (no kit site ever had them). Tests: `test_no_security`. When the kit gets a Loki, make `security` a
   module there instead.

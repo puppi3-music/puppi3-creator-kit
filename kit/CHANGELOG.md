@@ -53,6 +53,16 @@ starts.
 
 **Restarts:** Traefik, a few seconds.
 
+### Grafana's read-only login: two more things it can read
+
+Grafana's login to Ghost's database can now also read when members signed in, and who is signed in to Ghost Admin
+(email, address, browser and time, through a view that leaves out everything secret). They're for a Security
+dashboard the kit doesn't have yet; Grafana still can't read staff logins, sessions, API keys or Ghost's settings.
+
+**Your site:** the usual update; nothing shows yet.
+
+**Restarts:** none.
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:

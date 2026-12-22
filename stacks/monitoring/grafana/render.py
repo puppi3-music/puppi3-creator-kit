@@ -128,8 +128,10 @@ OFF = {
                r'job="puppi3-pets"', r"postiz-ghost-bridge", r"puppi3_"],
     "live": [r"tinyice_", r"_live_(stalls|reconnects)", r"@LIVE_HOST@", r"/live\.json"],
     "pets": [r"puppy_pets", r"/pets\.json"],
-    # the access log in Loki (Security and its alert rules): the kit has no Loki yet, so always off there
-    "security": [r'"(uid|name|datasourceUid)": "loki-access"', r"datasourceUid: loki-access\b"],
+    # the access log in Loki (Security and its alert rules): the kit has no Loki yet, so always off there. Security's
+    # tables from Ghost's database go with it (their rows open that log), or the dashboard would stay for them alone
+    "security": [r'"(uid|name|datasourceUid)": "loki-access"', r"datasourceUid: loki-access\b",
+                 r"/d/puppi3-security\?viewPanel="],
 }
 # parts no kit site has ever had: their rules are dropped but not listed under deleteRules (nothing to delete)
 NEVER_IN_KIT = {"security"}

@@ -27,7 +27,7 @@ if git diff --cached --name-only | grep -qE "^($G/provisioning/dashboards/|$G/al
     || { rm -rf "$out"; exit 1; }
   rm -rf "$out"
 fi
-# and parts.py's and render.py's tests ($G/tests/)
+# and parts.py's, render.py's and ro-tables.py's tests ($G/tests/)
 if git diff --cached --name-only | grep -qE "^($G/provisioning/dashboards/|$G/alerts\.yml|$G/[^/]+\.py|$G/tests/)"; then
   python3 -m unittest discover -q -s $G/tests || { echo "pre-commit: the dashboard scripts' tests failed"; exit 1; }
 fi
