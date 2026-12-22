@@ -8,7 +8,7 @@ services:
     # Pinned: the bridge's photo rules (IMAGE_RULES in ghost-bridge/share/media.mjs) were checked against this
     # version's source. To upgrade, read the release notes, change the tag, Deploy, restart postiz once
     # Temporal is healthy, and check the Postiz calendar after the next post with photos.
-    image: ghcr.io/gitroomhq/postiz-app:v2.24.0
+    image: ghcr.io/gitroomhq/postiz-app:v2.30.1
     container_name: postiz
     restart: unless-stopped
     environment:

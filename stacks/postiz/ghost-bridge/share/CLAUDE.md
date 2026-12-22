@@ -64,9 +64,9 @@ change.
   shows even when the post has no images. A pick ticks and shows as the poster at once; the save (and an upload) answers
   with the page re-rendered, whose cover cards (`.cover-ed`, `.mock`) and notifications the page swaps in, only the last
   answer of several (user asked why changing it took so long, 2026-12-03: each pick reloaded the page, which waited for a
-  full dry run of the post and then every image and the video again). Neither API takes a
-  cover image through Postiz (v2.24.0: Instagram only `thumb_offset`, a frame; TikTok nothing), so the video goes as it
-  is and `notifyCover` sends each picture last (one notification per picture: "Instagram cover"/"TikTok cover" when they differ, one "Cover" for both when the same), with the steps: Instagram's Edit cover after it's up (or as you post it),
+  full dry run of the post and then every image and the video again). The bridge sends no cover through Postiz (v2.30.1: Instagram's
+  Reels now take a picture, the media item's `thumbnail` -> `cover_url`, not used yet; TikTok only a frame,
+  `thumbnailTimestamp`), so the video goes as it is and `notifyCover` sends each picture last (one notification per picture: "Instagram cover"/"TikTok cover" when they differ, one "Cover" for both when the same), with the steps: Instagram's Edit cover after it's up (or as you post it),
   TikTok's Select cover -> Upload in the inbox (`TIKTOK_METHOD=UPLOAD`) or by hand. Left out where it didn't go, for an
   Instagram Story (no feed post), and for a TikTok posted straight away (`DIRECT_POST`: its cover can't be changed after).
   Real videos only: an audio clip's cover is its artwork. The cards show it as the video's poster.

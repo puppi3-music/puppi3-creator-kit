@@ -100,6 +100,19 @@ settings had to change. Its log may show a new warning about post-quantum TLS op
 
 **Restarts:** Traefik, a few seconds without the site (the same restart as above).
 
+### Postiz 2.30.1
+
+Postiz goes from 2.24.0 to 2.30.1. Several of the versions between are marked by Postiz as security updates to install
+as soon as possible. Your channels, scheduled posts and API key stay, and the bridge works with it as before.
+
+Postiz changes its database the first time the new version starts, and 2.24.0 isn't meant to run on the changed one:
+the backup you take before updating is the only way back.
+
+**Your site:** take a backup first (the Operations guide's Backups), at a time when nothing is about to be posted. Then
+the usual update. Afterwards, look at Postiz's calendar and channels.
+
+**Restarts:** Postiz, a few minutes. A post due in that time goes out when it's back.
+
 ### Grafana: the Page dashboard's top bar says just "Page"
 
 It used to repeat the page's address, which comes from the link that opened the dashboard, so a link made by someone
