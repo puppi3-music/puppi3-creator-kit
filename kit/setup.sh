@@ -53,9 +53,9 @@ if [ ! -f "$SITE_DIR/site.env" ]; then
     ask MODULES "Modules (analytics, social, live, monitoring)" analytics,social,live,monitoring
     # live off: no question, the usual name kept for the day it's switched on
     case ",$MODULES," in *,live,*) ask LIVE_HOST "The live stream's address" "live.$SITE_HOST" ;; *) LIVE_HOST="live.$SITE_HOST" ;; esac
-    ask BEHIND_CLOUDFLARE "Only Cloudflare reaches the site (true/false)" "$([ $TRYOUT = yes ] && echo false || echo true)"
-    # Behind Cloudflare's proxy Let's Encrypt's TLS challenge reaches Cloudflare, not this host: cf there
-    case "$BEHIND_CLOUDFLARE" in true) tls=cf ;; *) tls=le ;; esac
+    ask BEHIND_CLOUDFLARE "Only Cloudflare reaches the site: true (its proxy, ports 80/443 open), tunnel (a Cloudflare Tunnel, no open ports), false" "$([ $TRYOUT = yes ] && echo false || echo true)"
+    # Behind Cloudflare's proxy or tunnel Let's Encrypt's TLS challenge reaches Cloudflare, not this host: cf there
+    case "$BEHIND_CLOUDFLARE" in true|tunnel) tls=cf ;; *) tls=le ;; esac
     [ "$TRYOUT" = yes ] && tls=self
     ask TLS_RESOLVER "Certificates: cf (Let's Encrypt through Cloudflare's DNS, with an API token), le (Let's Encrypt on port 443, not behind Cloudflare's proxy), self, none" $tls
     ask LAN_DOMAIN "Home-network-only names end in (Traefik's dashboard, Grafana, TinyIce's admin)" localhost
@@ -229,6 +229,15 @@ if [ "$(val TLS_RESOLVER)" = self ] && [ "$(val NTFY_URL)" = "" ]; then cat <<EO
      names below) at this machine, e.g. "127.0.0.1 $(echo "$names" | tr -d ,)"; it warns about the certificate
      (Traefik's own) once. Later, for real: DNS, TLS_RESOLVER and NTFY_URL in site.env (the Setup guide, "Trying it
      at home first").
+EOF
+elif [ "$(val BEHIND_CLOUDFLARE)" = tunnel ]; then cat <<EOF
+  1. The tunnel: in Cloudflare's dashboard, Zero Trust -> Networks -> Tunnels -> Create a tunnel (cloudflared); its
+     token in TUNNEL_TOKEN in secrets/traefik.env. Then a public hostname for each of $names,
+     service HTTPS, URL localhost:443 (on Kubernetes localhost:8443), and under TLS "No TLS Verify" on. Cloudflare
+     makes a new name's DNS record; one that's already there, change it to a proxied CNAME to
+     <tunnel id>.cfargotunnel.com. Turn on Always Use HTTPS (SSL/TLS -> Edge Certificates): http:// needs it.
+     www. goes to https://$SITE_HOST. No port needs to be open on your router for the site.
+     The Setup guide, "A Cloudflare Tunnel", has each step.
 EOF
 else cat <<EOF
   1. DNS: $names to this host (through Cloudflare if BEHIND_CLOUDFLARE=true). www. and http:// go to https://$SITE_HOST.

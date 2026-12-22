@@ -56,6 +56,13 @@ fi
 [ -d "$K8S/overlays/$OVERLAY" ] || { echo "no overlay $OVERLAY in k8s/overlays/" >&2; exit 1; }
 
 OUT="$SITE_DIR/data/k8s"; mkdir -p "$OUT"
+# A Cloudflare Tunnel (BEHIND_CLOUDFLARE=tunnel): cloudflared in Traefik's pod (components/tunnel), with its token
+TUNNEL=0; [ "$(val BEHIND_CLOUDFLARE)" = tunnel ] && TUNNEL=1
+if [ $TUNNEL = 1 ] && [ "$RENDER" != 1 ] && ! grep -q '^TUNNEL_TOKEN=.' "$SITE_DIR/secrets/traefik.env" 2>/dev/null; then
+    echo "BEHIND_CLOUDFLARE=tunnel needs the tunnel's token in TUNNEL_TOKEN in secrets/traefik.env" >&2
+    echo "  (Cloudflare's dashboard: Zero Trust -> Networks -> Tunnels; the Setup guide, \"A Cloudflare Tunnel\")" >&2
+    exit 1
+fi
 [ "$RENDER" = 1 ] || cluster
 
 # ---- live: TinyIce's mounts (the source's and the mp3 listeners play: its transcoder's input and output), from the
@@ -295,6 +302,7 @@ rel() { python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2
         if [ -d "$K8S/components/$m" ]; then comps+=("$(rel "$K8S/components/$m")")
         else echo "module $m: not on Kubernetes yet, left out" >&2; fi
     done
+    [ $TUNNEL = 1 ] && comps+=("$(rel "$K8S/components/tunnel")")
     # the overlay's part that reaches the modules' resources too (eks: gp3, the NLB, Postgres on RDS), after them
     [ -d "$K8S/overlays/$OVERLAY/finish" ] && comps+=("$(rel "$K8S/overlays/$OVERLAY/finish")")
     if [ ${#comps[@]} -gt 0 ]; then echo "components:"; printf '  - %s\n' "${comps[@]}"; fi
@@ -331,6 +339,12 @@ rel() { python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2
         ranges="$(python3 -c 'import json,sys; print(json.dumps([r.strip() for r in sys.argv[1].split(",") if r.strip()]))' "$(val LIVE_SOURCE_RANGES)")"
         patches+=("  - target: {kind: Service, name: tinyice-source}"
             "    patch: '[{\"op\": \"add\", \"path\": \"/spec/loadBalancerSourceRanges\", \"value\": $ranges}]'")
+    fi
+    # a cloud's site behind a tunnel: no load balancer (nothing comes in but the tunnel, and a cloud's is public and
+    # paid for); at home it stays, the network's way to the LAN-only names
+    if [ $TUNNEL = 1 ] && [ -n "$CLOUD" ]; then
+        patches+=("  - target: {kind: Service, name: traefik}"
+            "    patch: '[{\"op\": \"replace\", \"path\": \"/spec/type\", \"value\": \"ClusterIP\"}, {\"op\": \"remove\", \"path\": \"/spec/externalTrafficPolicy\"}]'")
     fi
     if [ ${#patches[@]} -gt 0 ]; then echo "patches:"; printf '%s\n' "${patches[@]}"; fi
     echo "configMapGenerator:"
@@ -458,6 +472,14 @@ while :; do
     sleep 5
 done
 echo "$NS is up ($OVERLAY)"
+# the tunnel: cloudflared's /ready (a connection to Cloudflare), asked on loopback from Traefik's container, for a minute
+if [ $TUNNEL = 1 ]; then
+    ready() { kubectl -n "$NS" exec deploy/traefik -c traefik -- wget -qO /dev/null http://127.0.0.1:20241/ready 2>/dev/null; }
+    n=0; until ready || [ $n -ge 12 ]; do sleep 5; n=$((n + 1)); done
+    if ready; then echo "the tunnel is connected to Cloudflare"
+    else echo "the tunnel isn't connected to Cloudflare yet; cloudflared's last lines:" >&2
+        kubectl -n "$NS" logs deploy/traefik -c cloudflared --tail=10 >&2 2>&1 || true; fi
+fi
 
 # monitoring: the dashboards' Tinybird queries and alert pass Ghost's site_uuid, which Ghost makes at its first start.
 # Ask it once, and run again: the new render changes only Grafana's ConfigMaps, so only Grafana restarts.

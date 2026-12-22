@@ -1,0 +1,27 @@
+# cloudflared, connecting out to Cloudflare (no port open anywhere), at stacks/traefik/compose.yaml's version. Its only
+# setting is the tunnel's token (TUNNEL_TOKEN in secrets/traefik.env, Secret traefik); the names and where they go are
+# the tunnel's public hostnames in Cloudflare's dashboard, each to https://localhost:8443 (Traefik's https entrypoint
+# in the pod; 443 is Compose's), No TLS Verify. A bad token: it stops at once, the pod crash-loops and up.sh says why.
+# Its metrics (and /ready) on loopback only: up.sh asks /ready from Traefik's container.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+spec:
+  template:
+    spec:
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.2   # the same as stacks/traefik/compose.yaml (k8s/test/image-pins.py)
+          args: [tunnel, --no-autoupdate, --metrics, "127.0.0.1:20241", run]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef: {name: traefik, key: TUNNEL_TOKEN}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

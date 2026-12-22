@@ -8,6 +8,8 @@
 #   middlewares: [cloudflare-only, real-ip]
 # trustedIPs are Cloudflare's ranges only (not the home network), the same list as cloudflare-only.yml and
 # forwardedHeaders.trustedIPs in ../compose.yaml: keep all three in step.
+# Through a Cloudflare Tunnel, cloudflared (in Traefik's network namespace) connects from loopback and passes
+# Cloudflare's CF-Connecting-IP on, so loopback is believed too, and with BEHIND_CLOUDFLARE=tunnel only loopback.
 # A Go template (as puppi3.yml): with BEHIND_CLOUDFLARE=false nobody is Cloudflare, so the plugin always uses the
 # connecting address. It refuses an empty list, so that's one documentation-only address (TEST-NET-1), which no
 # real client connects from. UPSTREAM_PROXY (ranges) = behind another proxy that sets X-Real-Ip, as staging's
@@ -26,9 +28,14 @@ http:
 {{- end }}
 {{- else }}
           trustedIPs:
-{{- if eq (env "BEHIND_CLOUDFLARE" | default "true") "false" }}
+{{- $cf := env "BEHIND_CLOUDFLARE" | default "true" }}
+{{- if eq $cf "false" }}
             - "192.0.2.255/32"
 {{- else }}
+            # The tunnel: cloudflared, in Traefik's network namespace
+            - "127.0.0.1/32"
+            - "::1/128"
+{{- if ne $cf "tunnel" }}
             - "173.245.48.0/20"
             - "103.21.244.0/22"
             - "103.22.200.0/22"
@@ -51,5 +58,6 @@ http:
             - "2405:8100::/32"
             - "2a06:98c0::/29"
             - "2c0f:f248::/32"
+{{- end }}
 {{- end }}
 {{- end }}

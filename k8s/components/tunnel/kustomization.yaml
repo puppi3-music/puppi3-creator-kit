@@ -1,0 +1,6 @@
+# BEHIND_CLOUDFLARE=tunnel (k8s/up.sh adds it): cloudflared beside Traefik in its pod, so a Cloudflare Tunnel's
+# requests come from loopback, as on Compose (network_mode: service:traefik), and only loopback is let in.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: cloudflared.yaml

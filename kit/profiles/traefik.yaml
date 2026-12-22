@@ -25,3 +25,5 @@ services:
     logging: *logs
     volumes:
       - ./access-log.sh:/access-log.sh:ro
+  cloudflared:
+    logging: *logs
