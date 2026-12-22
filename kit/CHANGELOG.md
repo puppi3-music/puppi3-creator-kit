@@ -100,6 +100,23 @@ settings had to change. Its log may show a new warning about post-quantum TLS op
 
 **Restarts:** Traefik, a few seconds without the site (the same restart as above).
 
+### Ghost 6.84.2
+
+Ghost goes from 6.69.0 to 6.84.2. The versions between fix security holes: a staff member's profile could be used to take
+over the owner's account, and members' accounts could be taken over. Update soon. Your posts, members, settings, theme and
+page views stay, and everyone stays signed in. Ghost Admin's editor looks a little different: Ghost rebuilt it.
+
+Ghost changes its database the first time the new version starts, and 6.69.0 can't run on the changed one: the backup
+you take before updating is the only way back.
+
+A new Ghost also brings new files for its analytics. On Docker Compose, newer versions of Compose left the container that
+installs them (`tb-setup`) as it was, so they could stay uninstalled. It now runs again whenever Ghost's version changes.
+
+**Your site:** take a backup first (the Operations guide's Backups), at a quiet hour, then the usual update. Don't stop
+Ghost while it starts.
+
+**Restarts:** Ghost, a minute or two without the site.
+
 ### Postiz 2.30.1
 
 Postiz goes from 2.24.0 to 2.30.1. Several of the versions between are marked by Postiz as security updates to install

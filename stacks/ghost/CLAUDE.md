@@ -9,6 +9,9 @@ and its data is in `GHOST_DATA_DIR`, which `kit/kit.sh` sets: the site folder's 
   mail settings; it applies only when Ghost restarts), MySQL 8, and with `analytics`: traffic-analytics, tinybird-local
   (pinned by digest, no host port), tinybird-sync and tb-setup (writes `tinybird/tokens.env`, then idles;
   `TB_SETUP_EXIT=1` makes it exit instead, for Kubernetes' Job in `k8s/components/analytics/`).
+- tb-setup's `depends_on: tinybird-sync` has `restart: true`: a new Ghost image recreates tinybird-sync, and tb-setup must
+  then run again to deploy its schema files. Tried 2026-12-22: Compose 2.24.0 and 2.32.4 did that by themselves; 2.40.3,
+  5.0.0 and 5.8.1 leave tb-setup running without it. Ghost isn't restarted by it (its own `depends_on` has no `restart`).
 - Ghost and traffic-analytics are on the `proxy` network: Traefik (`dynamic/puppi3.yml`) and the bridge reach them by
   name (`GHOST_UPSTREAM`, `traffic-analytics:3000`), the same on Compose and Kubernetes. Ghost reaches MySQL by its
   container name (`GHOST_DB_HOST`), never a generic one like `db`, which another stack on `proxy` might answer to.
