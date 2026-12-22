@@ -2,7 +2,7 @@
   "id": null,
   "uid": "puppi3-security",
   "title": "puppi3 · Security",
-  "description": "Traefik's access log for @SITE_HOST@ and the NAS's other routes: only errors (4xx/5xx) and sign-in attempts are kept, 14 days (visitors' addresses). From Loki (datasource loki-access). Staff sessions and member sign-ins come from Ghost's database (ghost-mysql). Alerts for failed staff sign-ins and magic-link floods go to ntfy (Alerting, folder \"@SITE_NAME@\").",
+  "description": "Traefik's access log for @SITE_HOST@ and the names under it (www, live...), not the server's other sites: only errors (4xx/5xx) and sign-in attempts are kept, 14 days (visitors' addresses). From Loki (datasource loki-access). Staff sessions and member sign-ins come from Ghost's database (ghost-mysql). Alerts for failed staff sign-ins and magic-link floods go to ntfy (Alerting, folder \"@SITE_NAME@\").",
   "tags": [
     "puppi3",
     "security"
@@ -158,9 +158,10 @@
           "uid": "loki-access"
         },
         "query": {
-          "qryType": 1,
-          "query": "label_values({site=\"puppi3\"}, router)",
-          "refId": "LokiVariableQueryEditor-VariableQuery"
+          "label": "router",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{site=\"puppi3\"}",
+          "type": 1
         },
         "definition": "label_values({site=\"puppi3\"}, router)",
         "refresh": 2,
@@ -178,8 +179,22 @@
           ]
         },
         "options": [],
-        "regex": "",
+        "regex": "/^(?:puppi3-(?!staging-handover)|postiz|tinyice(?:-admin)?@|live-status@|docs@|none$)/",
         "hide": 0
+      },
+      {
+        "name": "hosts",
+        "label": "Hosts",
+        "description": "The names this dashboard covers: the site's own and everything under it (www, live...). The same log has every other name the server answers to",
+        "type": "constant",
+        "query": "(?i)(.+[.])?@SITE_HOST@",
+        "current": {
+          "selected": true,
+          "text": "(?i)(.+[.])?@SITE_HOST@",
+          "value": "(?i)(.+[.])?@SITE_HOST@"
+        },
+        "hide": 2,
+        "skipUrlSync": true
       },
       {
         "name": "address",
@@ -311,7 +326,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"staff\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"staff\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant"
@@ -380,7 +395,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant"
@@ -449,7 +464,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\", status_class=\"4xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant"
@@ -518,7 +533,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip!=\"\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip!=\"\" [$__range]))",
           "refId": "A",
           "legendFormat": "Internet",
           "queryType": "instant",
@@ -530,7 +545,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip=\"\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip=\"\" [$__range]))",
           "refId": "B",
           "legendFormat": "Home or direct",
           "queryType": "instant",
@@ -678,7 +693,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant"
@@ -747,7 +762,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "count(sum by (ip) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
+          "expr": "count(sum by (ip) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant"
@@ -816,7 +831,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__interval]))",
+          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__interval]))",
           "refId": "A",
           "legendFormat": "{{DownstreamStatus}}",
           "queryType": "range"
@@ -956,7 +971,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(50, sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | DownstreamStatus!=\"\" [$__range])))",
+          "expr": "topk(50, sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | DownstreamStatus!=\"\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1055,7 +1070,7 @@
       "id": 1117,
       "type": "table",
       "title": "Site",
-      "description": "The name that was asked for. Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
+      "description": "The name that was asked for: @SITE_HOST@ or one under it (requests for the server's other names aren't on this page). Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
       "datasource": {
         "type": "loki",
         "uid": "loki-access"
@@ -1073,7 +1088,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(50, sum by (RequestHost) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestHost!=\"\" [$__range])))",
+          "expr": "topk(50, sum by (RequestHost) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestHost!=\"\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1190,7 +1205,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(50, sum by (RequestPath) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestPath!=\"\" [$__range])))",
+          "expr": "topk(50, sum by (RequestPath) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestPath!=\"\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1307,7 +1322,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(50, sum by (request_User_Agent) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_User_Agent!=\"\" [$__range])))",
+          "expr": "topk(50, sum by (request_User_Agent) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_User_Agent!=\"\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1424,7 +1439,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "{site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | line_format \"{{.DownstreamStatus}}  {{.RequestMethod}} {{.RequestHost}}{{.RequestPath}}  ·  {{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }} {{.request_Cf_Ipcountry}}  ·  {{.RouterName}}  ·  {{.request_User_Agent}}\"",
+          "expr": "{site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | line_format \"{{.DownstreamStatus}}  {{.RequestMethod}} {{.RequestHost}}{{.RequestPath}}  ·  {{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }} {{.request_Cf_Ipcountry}}  ·  {{.RouterName}}  ·  {{.request_User_Agent}}\"",
           "refId": "A",
           "legendFormat": "",
           "queryType": "range"
@@ -1454,7 +1469,7 @@
       "id": 1107,
       "type": "timeseries",
       "title": "Sign-in attempts in the hour before: worked vs failed",
-      "description": "Every kind of sign-in (Ghost's magic links and staff sign-in, Postiz, Grafana). Failed = a 4xx or 5xx answer, except the 403 Ghost gives a new device before emailing it a code.",
+      "description": "Every kind of sign-in (Ghost's magic links and staff sign-in, Postiz). Failed = a 4xx or 5xx answer, except the 403 Ghost gives a new device before emailing it a code.",
       "datasource": {
         "type": "loki",
         "uid": "loki-access"
@@ -1472,7 +1487,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"1xx|2xx|3xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"1xx|2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
           "refId": "A",
           "legendFormat": "a",
           "queryType": "range"
@@ -1483,7 +1498,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [1h]))",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [1h]))",
           "refId": "B",
           "legendFormat": "b",
           "queryType": "range"
@@ -1649,7 +1664,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (signin) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "expr": "sum by (signin) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
           "refId": "A",
           "legendFormat": "{{signin}}",
           "queryType": "range"
@@ -1766,7 +1781,7 @@
       "id": 1109,
       "type": "timeseries",
       "title": "Errors in the hour before, by router",
-      "description": "4xx and 5xx per Traefik router (the ten busiest). \"none\" = no route matched: a scanner trying a host or path nothing serves.",
+      "description": "4xx and 5xx per Traefik router (the ten busiest). \"none\" = no route matched: a scanner trying a name under @SITE_HOST@ or a path nothing serves.",
       "datasource": {
         "type": "loki",
         "uid": "loki-access"
@@ -1784,7 +1799,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(10, sum by (router) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h])))",
+          "expr": "topk(10, sum by (router) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h])))",
           "refId": "A",
           "legendFormat": "{{router}}",
           "queryType": "range"
@@ -1858,7 +1873,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
           "refId": "A",
           "legendFormat": "{{DownstreamStatus}}",
           "queryType": "range"
@@ -1914,7 +1929,7 @@
       "id": 1111,
       "type": "table",
       "title": "Top addresses",
-      "description": "The addresses with the most lines in the range (errors and sign-ins), with what they tried. Address = Cloudflare's visitor address (CF-Connecting-IP) when the request came through Cloudflare, else the address it connected from. Believe CF-Connecting-IP only while Traefik sees Cloudflare's own addresses: a request made straight to the server can write one. Signed in = sign-ins that worked on Ghost admin, Postiz and Grafana (members' magic links aren't counted: the log can't tell). Click a row to open the log with only that address's lines (its country: that country's); Back returns here.",
+      "description": "The addresses with the most lines in the range (errors and sign-ins), with what they tried. Address = Cloudflare's visitor address (CF-Connecting-IP) when the request came through Cloudflare, else the address it connected from. Believe CF-Connecting-IP only while Traefik sees Cloudflare's own addresses: a request made straight to the server can write one. Signed in = sign-ins that worked on Ghost admin and Postiz (members' magic links aren't counted: the log can't tell). Click a row to open the log with only that address's lines (its country: that country's); Back returns here.",
       "datasource": {
         "type": "loki",
         "uid": "loki-access"
@@ -1932,7 +1947,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(25, sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
+          "expr": "topk(25, sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -1944,7 +1959,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
           "refId": "B",
           "legendFormat": "",
           "queryType": "instant",
@@ -1956,7 +1971,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
           "refId": "C",
           "legendFormat": "",
           "queryType": "instant",
@@ -1968,7 +1983,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
           "refId": "D",
           "legendFormat": "",
           "queryType": "instant",
@@ -2138,7 +2153,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "topk(25, sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range])))",
+          "expr": "topk(25, sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range])))",
           "refId": "A",
           "legendFormat": "",
           "queryType": "instant",
@@ -2150,7 +2165,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
+          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
           "refId": "B",
           "legendFormat": "",
           "queryType": "instant",
@@ -2162,7 +2177,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" [$__range]))",
+          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" [$__range]))",
           "refId": "D",
           "legendFormat": "",
           "queryType": "instant",
@@ -2310,7 +2325,7 @@
       "id": 1113,
       "type": "table",
       "title": "Latest sign-ins",
-      "description": "Every sign-in attempt, newest first, whether it worked or not: Ghost admin, Postiz, Grafana and members' magic links. Signed in from an address or country you don't know = change that password. Code emailed = Ghost asking a new device for the code it sent (the password was right). Link opened = a member followed the link in their email; whether it was still good isn't in the log, and neither is who signed in. Several Failed from one address in a few minutes = someone guessing passwords: the \"failed staff sign-ins\" alert fires on it. Click a row to open that request in the log, or everything from its address; Back returns here.",
+      "description": "Every sign-in attempt, newest first, whether it worked or not: Ghost admin, Postiz and members' magic links. Signed in from an address or country you don't know = change that password. Code emailed = Ghost asking a new device for the code it sent (the password was right). Link opened = a member followed the link in their email; whether it was still good isn't in the log, and neither is who signed in. Several Failed from one address in a few minutes = someone guessing passwords: the \"failed staff sign-ins\" alert fires on it. Click a row to open that request in the log, or everything from its address; Back returns here.",
       "datasource": {
         "type": "loki",
         "uid": "loki-access"
@@ -2328,7 +2343,7 @@
             "uid": "loki-access"
           },
           "editorMode": "code",
-          "expr": "{site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" | label_format result=\"{{ if eq .RequestMethod \\\"DELETE\\\" }}Signed out{{ else if and (eq .signin \\\"staff\\\") (eq .DownstreamStatus \\\"403\\\") }}Code emailed{{ else if or (hasPrefix \\\"4\\\" .DownstreamStatus) (hasPrefix \\\"5\\\" .DownstreamStatus) }}Failed{{ else if eq .signin \\\"magic_link_request\\\" }}Link emailed{{ else if eq .signin \\\"magic_link_used\\\" }}Link opened{{ else if or (hasPrefix \\\"/ghost/api/admin/session\\\" (ToLower .RequestPath)) (hasPrefix \\\"/api/auth/login\\\" (ToLower .RequestPath)) (hasPrefix \\\"/login\\\" (ToLower .RequestPath)) }}Signed in{{ else }}Done{{ end }}\"",
+          "expr": "{site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" | label_format result=\"{{ if eq .RequestMethod \\\"DELETE\\\" }}Signed out{{ else if and (eq .signin \\\"staff\\\") (eq .DownstreamStatus \\\"403\\\") }}Code emailed{{ else if or (hasPrefix \\\"4\\\" .DownstreamStatus) (hasPrefix \\\"5\\\" .DownstreamStatus) }}Failed{{ else if eq .signin \\\"magic_link_request\\\" }}Link emailed{{ else if eq .signin \\\"magic_link_used\\\" }}Link opened{{ else if or (hasPrefix \\\"/ghost/api/admin/session\\\" (ToLower .RequestPath)) (hasPrefix \\\"/api/auth/login\\\" (ToLower .RequestPath)) (hasPrefix \\\"/login\\\" (ToLower .RequestPath)) }}Signed in{{ else }}Done{{ end }}\"",
           "refId": "A",
           "legendFormat": "",
           "queryType": "range",
@@ -2685,6 +2700,10 @@
               {
                 "id": "custom.width",
                 "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
               }
             ]
           },
@@ -2798,6 +2817,10 @@
               {
                 "id": "custom.width",
                 "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
               }
             ]
           },
@@ -2822,6 +2845,187 @@
               {
                 "id": "custom.hideFrom.viz",
                 "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
+      "links": []
+    },
+    {
+      "id": 1122,
+      "type": "table",
+      "title": "Who asked for magic links",
+      "description": "The sign-up and sign-in links Ghost made in the time range, newest first, with the email each was for. Ghost deletes them after about a day, so a longer range shows no more. Address = only with a sign-up: Ghost saves none with a sign-in. Used = when the link was first opened or the emailed code typed in (some mail providers open links by themselves to check them). Not here, because Ghost makes no link: a sign-in with an email that isn't a member's (the page still says to check their email), a blocked email domain, and requests the bot check refused (Magic links refused counts those). A link here means Ghost made it, not that the email arrived: if sending failed, the request is a 500 in the log. Click a row for the log at that moment, from 10 seconds before to 30 after: a match by time only.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 87,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT asked_at AS Time, email AS Email,\n  IF(type = 'signin', 'Sign-in', 'Sign-up') AS `For`,\n  ip AS Address,\n  CASE used_by WHEN 'code' THEN 'Code typed in' WHEN 'link' THEN 'Link opened' ELSE 'Not used' END AS Used,\n  used_at AS `First used`,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', asked_at) - 10) * 1000 AS log_from,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', asked_at) + 30) * 1000 AS log_to\nFROM grafana_views.magic_links\nWHERE $__timeFilter(asked_at)\nORDER BY asked_at DESC\nLIMIT 500",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "The log at that moment",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=${__data.fields[\"log_from\"]:raw}&to=${__data.fields[\"log_to\"]:raw}&var-filters=signin%7C%3D%7Cmagic_link_request",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Email"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "For"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 280
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Used"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_from"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_to"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First used"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
               }
             ]
           }

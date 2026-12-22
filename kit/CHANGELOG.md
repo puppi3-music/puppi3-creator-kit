@@ -53,11 +53,12 @@ starts.
 
 **Restarts:** Traefik, a few seconds.
 
-### Grafana's read-only login: two more things it can read
+### Grafana's read-only login: three more things it can read
 
-Grafana's login to Ghost's database can now also read when members signed in, and who is signed in to Ghost Admin
-(email, address, browser and time, through a view that leaves out everything secret). They're for a Security
-dashboard the kit doesn't have yet; Grafana still can't read staff logins, sessions, API keys or Ghost's settings.
+Grafana's login to Ghost's database can now also read when members signed in, who is signed in to Ghost Admin
+(email, address, browser and time), and who asked for a sign-up or sign-in link in the last day. The last two go
+through views that leave out everything secret, the links themselves included. They're for a Security dashboard the kit
+doesn't have yet; Grafana still can't read staff logins, sessions, sign-in links, API keys or Ghost's settings.
 
 **Your site:** the usual update; nothing shows yet.
 

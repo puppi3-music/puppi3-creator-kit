@@ -28,6 +28,7 @@ class RoTables(unittest.TestCase):
         granted = ro.granted()
         self.assertIn("posts", granted)
         self.assertIn("grafana_views.staff_sessions", granted)
+        self.assertIn("grafana_views.magic_links", granted)
         for secret in ("users", "sessions", "api_keys", "settings", "tokens"):
             self.assertNotIn(secret, granted)
 

@@ -181,7 +181,11 @@ other eight (Page and Security included), and everything the dashboards share (f
   the sender, and a router that rewrites the source address on its port forward makes every request look like its own
   (seen on a real site: all from the router, country set). CF-Connecting-IP can be written by a request made straight
   to the server, so it's believable only while Traefik sees Cloudflare's addresses; the descriptions say so.
-  Variables, on every query: `router` (Loki label values), `address` (a textbox, `|= "$address"`: empty = all), `from`
+  Only the site's own names: every query has `| RequestHost=~"$hosts"` right after `| json` (`hosts`: a hidden constant,
+  @SITE_HOST@ and anything under it), since one Traefik's log has every site on the server. A new query needs it too;
+  the staff and magic-link rules have the same filter written out (the quiet-log rule counts every name on purpose).
+  Variables, on every query: `router` (Loki label values, in Loki's own form, `label` + `stream` + `type` 1: Prometheus's
+  `qryType` form lists nothing; its regex keeps the site's routers, so a router with a new name goes there), `address` (a textbox, `|= "$address"`: empty = all), `from`
   (through Cloudflare or not: `request_Cf_Connecting_Ip=~"$from"`), `cancelled` (499s, hidden unless asked for: a
   browser that stopped waiting, mostly Grafana's own panels) and `filters` (ad hoc: what a click sets).
   The log explorer under the tiles: volume by status (1115), the lists Status, Site, Page, Browser (1116-1119, each
@@ -202,12 +206,17 @@ other eight (Page and Security included), and everything the dashboards share (f
   own (`viewPanel=panel-1114`) with that row's address, country, or one request (its `time`, a hidden column, and
   address); Grafana makes no link on an empty value (no country). "Failed" everywhere = a
   4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or DownstreamStatus != "403"`).
-- Two tables from Ghost's MySQL under it. Staff sessions (1120): the view `grafana_views.staff_sessions`
+- Three tables from Ghost's MySQL under it. Staff sessions (1120): the view `grafana_views.staff_sessions`
   (`stacks/ghost/CLAUDE.md`), whatever the time range; a row opens the log on its address over 14 days. Latest member
   sign-ins (1121): `members_login_events` + `members`, in the time range. Ghost keeps no list of members signed in (only
   their cookie) and no address with a sign-in; `members.geolocation` is where it first saw them. So a row opens the log
   from 5 s before to 10 after (`log_from`/`log_to`, hidden columns, epoch ms), filtered on `signin=magic_link_used`: a link
   and an emailed code both end in `GET /members/?token=`. The email is never joined to an address in a query.
+  Who asked for magic links (1122): the view `grafana_views.magic_links`, about a day back (Ghost deletes older ones);
+  a row opens the log from 10 s before to 30 after on `signin=magic_link_request`. Ghost makes the link before it sends
+  the email, so a row doesn't prove the email went out (a failed send = a 500 in the log). A sign-in with an email that
+  isn't a member's gets a 201 like any other, but no link and no email: a 201 well under a second is usually that (a
+  send through Proton took her 3-4 s).
 - Its rules: alerts.yml's "puppi3 security" group: more than 5 refused staff sign-ins in 15 minutes, more than 10
   magic links asked for from one address in an hour, and no line at all in 6 hours (no data = alerting).
 - The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid, and any panel linking into Security's log) is always off for the kit and cloud

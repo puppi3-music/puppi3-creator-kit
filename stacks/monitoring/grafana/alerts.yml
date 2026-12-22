@@ -728,13 +728,14 @@ groups:
           - refId: A
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: loki-access
-            # refused Ghost admin sign-ins in 15 minutes; a 403 is Ghost emailing a new device its code, not a failure
+            # refused Ghost admin sign-ins in 15 minutes on the site's own names (the log has the server's others
+            # too); a 403 is Ghost emailing a new device its code, not a failure
             model:
               refId: A
               queryType: instant
               expr: >-
                 sum(count_over_time({site="puppi3", signin="staff", status_class=~"4xx|5xx"}
-                | json status="DownstreamStatus" | status != "403" [15m]))
+                | json status="DownstreamStatus", host="RequestHost" | host=~"(?i)(.+[.])?@SITE_HOST@" | status != "403" [15m]))
           - refId: B
             datasourceUid: __expr__
             model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [5] } }] }
@@ -755,15 +756,17 @@ groups:
           - refId: A
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: loki-access
-            # the most send-magic-link requests from one visitor in an hour (whatever Ghost answered: its own limit
-            # turns the rest away with 429, but each one it let through sent an email). The visitor = Cloudflare's
-            # address when there is one, else the connecting address (as the Security dashboard's)
+            # the most send-magic-link requests from one visitor in an hour, on the site's own names (whatever Ghost
+            # answered: its own limit turns the rest away with 429, but each one it let through sent an email). The
+            # visitor = Cloudflare's address when there is one, else the connecting address (as the Security
+            # dashboard's)
             model:
               refId: A
               queryType: instant
               expr: >-
                 max(sum by (ip) (count_over_time({site="puppi3", signin="magic_link_request"}
-                | json xip="[\"request_X-Real-Ip\"]", cfip="[\"request_Cf-Connecting-Ip\"]"
+                | json xip="[\"request_X-Real-Ip\"]", cfip="[\"request_Cf-Connecting-Ip\"]", host="RequestHost"
+                | host=~"(?i)(.+[.])?@SITE_HOST@"
                 | label_format ip="{{ or .cfip .xip }}" [1h])))
           - refId: B
             datasourceUid: __expr__
@@ -786,7 +789,8 @@ groups:
             relativeTimeRange: { from: 21600, to: 0 }
             datasourceUid: loki-access
             # a public site gets scanners' 404s every hour: none in 6 hours = the log's chain stopped somewhere
-            # (Traefik's access log, its access-log sidecar, Alloy or Loki), not a quiet spell
+            # (Traefik's access log, its access-log sidecar, Alloy or Loki), not a quiet spell. Every name's lines
+            # count here, not only the site's: it's the chain that's watched
             model:
               refId: A
               queryType: instant

@@ -35,3 +35,7 @@ and its data is in `GHOST_DATA_DIR`, which `kit/kit.sh` sets: the site folder's 
   goes on accepting a session past its cookie's 6 months; a password change ends all that person's sessions but the
   one it's made in, which gets a new row with no ip or user_agent. `ip` is `req.ip`, the leftmost X-Forwarded-For
   entry (Ghost trusts every proxy): the visitor's, because `real-ip` (`stacks/traefik/CLAUDE.md`) sets it.
+  `magic_links` = the sign-up and sign-in links Ghost made for members (asked_at, email, type, ip, used_at, used_by), from
+  `tokens`, never its `token` (it is the link: whoever has it signs in as that member) or `uuid`. In Ghost 6.69: rows go
+  after 24 hours; `data.reqIp` only on sign-ups; `otc_used_count` = the emailed code, `used_count` = the link; the table
+  also holds a member's new email, staff-made sign-in links and settings changes to confirm, which `type` leaves out.
