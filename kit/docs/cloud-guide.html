@@ -473,6 +473,7 @@ echo $REGION-docker.pkg.dev/$PROJECT/creator-kit              # the registry for
     <thead><tr><th>Setting</th><th>In the cloud</th></tr></thead>
     <tbody>
       <tr><td><code>TRUSTED_EXTRA</code></td><td>Empty, but for your own address while you <a href="#first-up">try it out</a>: home-network ranges mean nothing there, and could even match the cloud's own addresses.</td></tr>
+      <tr><td><code>BEHIND_CLOUDFLARE</code></td><td><code>true</code>, also when the Compose site is on a <a href="setup-guide.html#compose-a-cloudflare-tunnel">Cloudflare Tunnel</a> (<code>tunnel</code>). Take <code>TUNNEL_TOKEN</code> out of this folder's <code>secrets/traefik.env</code> too: with the same tunnel running in both places, Cloudflare would send visitors to either one.</td></tr>
       <tr><td><code>NTFY_URL</code></td><td>An ntfy server your phone reaches from anywhere, like <code>https://ntfy.sh</code>, if the Compose site uses one at home. With ntfy.sh, use a long topic nobody could guess.</td></tr>
       <tr><td><code>GRAFANA_HOST</code>, <code>GRAFANA_URL</code></td><td>The cluster has its own Grafana, at <code>grafana.&lt;your site&gt;</code>: a home-only address won't do.</td></tr>
       <tr><td><code>DATA_DIR</code></td><td>Not used by the cluster: the Compose site's data folder is given to the migration scripts instead.</td></tr>
@@ -509,7 +510,7 @@ cp k8s/overlays/gke/cloud.env.example kit/sites/mysite-k8s/cloud-gke.env     # M
   <h2>The move</h2>
   <p>About half an hour, most of it copying. The Compose site keeps serving visitors until the DNS moves. Anything written there after the copy starts is lost (Ghost Admin edits, new members, comments), so pick a quiet moment and keep the gap short.</p>
   <ul>
-    <li><strong>Before:</strong> freeze Ghost Admin (no edits or new posts until the DNS has moved), nothing scheduled to publish in the next hour, and no live show during the move. Note down your DNS records for the site, <code>www</code>, <code>postiz</code> and <code>live</code>: they go back when you come home.</li>
+    <li><strong>Before:</strong> freeze Ghost Admin (no edits or new posts until the DNS has moved), nothing scheduled to publish in the next hour, and no live show during the move. Note down your DNS records for the site, <code>www</code>, <code>postiz</code> and <code>live</code>: they go back when you come home (on a Cloudflare Tunnel they're CNAMEs to <code>&lt;tunnel id&gt;.cfargotunnel.com</code>; leave the tunnel's public hostnames as they are).</li>
     <li><strong>The move itself</strong> is the Operations guide's <a href="operations-guide.html#move-to-kubernetes">Compose → Kubernetes</a>: <code>to-cloud.sh</code>'s dry run, then the real one, then a check of the site through the cluster's own address (sign in to Ghost Admin, too: a new-device code arrives by mail if <code>secrets/ghost-mail.env</code> is right).</li>
   </ul>
   <h3 id="move-point-the-dns-at-the-cloud">Point the DNS at the cloud</h3>

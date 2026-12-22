@@ -9,6 +9,50 @@ lines, since GitHub's release notes break wherever the text does.
 
 ## 1.8.2 (not released yet)
 
+### The Social preview's settings can be set by a script
+
+A draft's Social preview (its own captions, the on-screen hooks, the Reel and TikTok covers, the Story's time,
+caption and sticker, the featured link, the framing, the extra notifications) could only be changed on the page itself,
+signed in to Ghost Admin. A script of yours can now set them too, with a Ghost Admin API token from a custom
+integration's key, the same kind of token Ghost's own Admin API takes. The bridge asks your Ghost whether it accepts the
+token before saving anything. Sharing a post again, and seeing the pages, still need Ghost Admin's sign-in.
+
+**Your site:** the usual update; nothing changes unless a script uses it.
+
+**Restarts:** the bridge, a few seconds (no share is cut short: it waits for one in progress).
+
+### A Cloudflare Tunnel instead of open ports
+
+A site can now be reached through a Cloudflare Tunnel: the server connects out to Cloudflare, so ports 80 and 443
+needn't be open, and nobody can go around Cloudflare to the server. It's a third choice for `BEHIND_CLOUDFLARE`, `tunnel`,
+beside `true` and `false`, on Docker Compose and Kubernetes. On EKS and GKE the site then has no public load balancer.
+
+**Your site:** the usual update; nothing changes unless you switch to it. The Setup guide's "A Cloudflare Tunnel" has
+the steps, and how to move a running Compose site without turning visitors away.
+
+**Restarts:** Traefik, a few seconds, at this update and again when you switch.
+
+### A log of errors and sign-in attempts (Docker Compose)
+
+Traefik now keeps the requests that ended in an error and every sign-in attempt, for 14 days, in
+`data/traefik/logs/`, so you can see who has been trying to get in. Only root can read it. It has visitors' addresses
+and browsers, but no cookies, no passwords and nothing after a `?` in an address, where sign-in links carry their
+secret. All other requests are dropped within a minute and never reach the disk. The Operations guide says how to read it.
+
+**Your site:** the usual update. A new small container, `access-log`, does the sorting.
+
+**Restarts:** Traefik, a few seconds (the same restart as above).
+
+### Kubernetes: certificates survive Traefik's restarts
+
+When Traefik's pod was recreated, the cluster loosened the permissions on Let's Encrypt's files, and Traefik then
+left Let's Encrypt out, so the site could end up without a valid certificate. They're now put right before Traefik
+starts.
+
+**Your site:** on Kubernetes, the usual update; nothing to do on Compose.
+
+**Restarts:** Traefik, a few seconds.
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:

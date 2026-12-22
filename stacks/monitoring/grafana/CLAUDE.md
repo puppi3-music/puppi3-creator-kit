@@ -10,10 +10,10 @@ Analytics guide (`kit/docs/analytics-guide.html`) current when dashboards, panel
 change.
 Growth, Platforms and Post have a CLAUDE.md of their own, in their folders (`provisioning/dashboards/json/site/7-growth/`,
 `8-platforms/`, `9-post/`), with what's particular to that dashboard: open it before working on one. This file has the
-other seven (Page included), and everything the dashboards share (files, gotchas, source labels, shared look).
+other eight (Page and Security included), and everything the dashboards share (files, gotchas, source labels, shared look).
 
 ## Files
-- `provisioning/dashboards/json/site/`: the seven classic dashboards are single `*.json` files; the three v2 ones
+- `provisioning/dashboards/json/site/`: the eight classic dashboards are single `*.json` files; the three v2 ones
   (Growth, Platforms, Post) are folders of parts, since Platforms alone was 607 KB: `7-growth/`, `8-platforms/`,
   `9-post/`, each `dashboard.json` (everything but `spec.layout`/`spec.elements`) + one folder per row,
   `NN-<row title>/` (`row.json`: title, section variables, show/hide rule, grid items; `panel-<id>.json` per panel in
@@ -129,7 +129,7 @@ other seven (Page included), and everything the dashboards share (files, gotchas
 ## Overview, Health, Social
 - Overview, Traffic and Growth have annotations "Ghost posts" (MySQL) and "Social posts" (Postiz) (their links open Post:
   `9-post/CLAUDE.md`).
-- All 10 dashboards share the header nav and top links (Post and Page too, though not listed in them; Overview, Health, Traffic, Growth, Members, Content, Social, Platforms).
+- All 11 dashboards share the header nav and top links (Post and Page too, though not listed in them; Overview, Health, Traffic, Growth, Members, Content, Social, Platforms, Security).
 - Page (`10-page.json`, uid puppi3-page, classic; not in the nav: style.py's `EXTRA_NAV` marks "Page: ${page:text}"):
   one site page, from the bridge's `GET /page.json` (`stacks/postiz/ghost-bridge/stats/CLAUDE.md`). `page` dropdown (page.json `pages`,
   custom values allowed: links pass `var-page=<path>`), hidden `rules` (page.json?path=); tiles Posts that led here
@@ -169,8 +169,35 @@ other seven (Page included), and everything the dashboards share (files, gotchas
   Threads, TikTok (`tiktok-business` too) rows for those files' `posts` (`text` as Post), for their verdicts; an `organize` sets
   the column order (Infinity frames come A-Z). SoundCloud and Mixcloud uploads count there too.
 
+## Security
+- `11-security.json` (uid puppi3-security, classic): Traefik's access log (`stacks/traefik/CLAUDE.md`: only 4xx/5xx and
+  sign-in attempts) from Loki, datasource uid `loki-access`. Loki and the collector that feeds it aren't the kit's (a
+  site runs its own): the queries expect stream labels `site` (`puppi3` here; one Loki can hold several sites' logs),
+  `router` (`none` = no route matched), `status_class` (`4xx`...), `signin` (`staff`, `magic_link_request`,
+  `magic_link_used`, `postiz`, `grafana`, `none`: the access-log sidecar's `SIGNINS`, sorted), and the JSON line itself
+  for the rest (`| json`; `xip="[\"request_X-Real-Ip\"]"` for a header field, whose `-` a bare name can't hold).
+  The visitor's address = Cloudflare's `CF-Connecting-IP` when the line has one, else `X-Real-Ip` (`| label_format
+  ip="{{ or .cfip .xip }}"`, tables and the magic-link rule alike): X-Real-Ip is the visitor only when real-ip trusted
+  the sender, and a router that rewrites the source address on its port forward makes every request look like its own
+  (seen on a real site: all from the router, country set). CF-Connecting-IP can be written by a request made straight
+  to the server, so it's believable only while Traefik sees Cloudflare's addresses; the descriptions say so.
+  Variables `router` (Loki label values) and `address` (a textbox, `|= "$address"` on every query: empty = all).
+  Tiles over `$__range`; charts a rolling hour's count at each step (`count_over_time(...[1h])`, min interval 5m, axis
+  "in the hour before"; "worked vs failed" `or vector(0)`). Not an hourly step: Grafana aligns a range query's steps to
+  their size, so the hour under way is drawn at the next full hour, in the future ("Data outside time range" on a new
+  log). Tables: `noValue` 0 only for number columns (byType), a blank Country = "– (not through Cloudflare)"; tables Top addresses (instant queries joined by `merge`: lines,
+  failed sign-ins, magic links asked for) and Top countries; Latest failed staff sign-ins (a log query in a table:
+  `extractFields` on Line, `filterFieldsByName`, `organize`); the log itself (`line_format`). "Failed" everywhere = a
+  4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or status != "403"`).
+- Its rules: alerts.yml's "puppi3 security" group: more than 5 refused staff sign-ins in 15 minutes, more than 10
+  magic links asked for from one address in an hour, and no line at all in 6 hours (no data = alerting).
+- The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid) is always off for the kit and cloud
+  profiles, so the dashboard goes (with its nav links) and so do its rules, which `NEVER_IN_KIT` keeps out of
+  `deleteRules` (no kit site ever had them). Tests: `test_no_security`. When the kit gets a Loki, make `security` a
+  module there instead.
+
 ## Shared look, refresh
-- All auto-refresh (`"refresh"`: Health 1m, the rest 5m; staging copies inherit it).
+- All auto-refresh (`"refresh"`: Health and Security 1m, the rest 5m; staging copies inherit it).
 - Shared look: `stacks/monitoring/grafana/style.py` (pre-commit `--check`; run it to fix) sets the same top links + header nav (panel 9000,
   from `NAV`, links carry `?${__url_time_range}`; Post's (`OWN_TIME`) don't, nor keepTime: its range is the post's), shared crosshair, time series tooltip multi/desc, legend list bottom,
   bars fill 60, lines 2 px fill 10 (0 over bars), tables `cellHeight` sm, `value_and_name` stats `orientation`

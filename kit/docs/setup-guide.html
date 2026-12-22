@@ -352,6 +352,7 @@ header.top .pup svg{display:block;width:100%;height:auto}
   <p>The kit works with or without Cloudflare in front of the site.</p>
   <ul>
     <li><b>Behind Cloudflare</b> (<code>BEHIND_CLOUDFLARE=true</code>, the default): DNS records proxied (the orange cloud). Only Cloudflare's addresses get through; anyone else gets 403. Visitors' real addresses and countries still reach the analytics. Your server's own address stays hidden. Certificates come from Let's Encrypt through Cloudflare's DNS (<code>TLS_RESOLVER=cf</code>, setup's choice here): put a Cloudflare API token that may edit the site's DNS (Zone, DNS, Edit) in <code>CLOUDFLARE_DNS_API_TOKEN</code> in <code>secrets/traefik.env</code> before the first start. It works even before anything outside reaches the server. (<code>le</code> can't work here: Let's Encrypt's check on port 443 would reach Cloudflare, not your server.) In Cloudflare, set the SSL mode to <b>Full (strict)</b>: the server has a real certificate. To let your home network in directly as well, put its range in <code>TRUSTED_EXTRA</code>.</li>
+    <li><b>Through a Cloudflare Tunnel</b> (<code>BEHIND_CLOUDFLARE=tunnel</code>): the server connects out to Cloudflare, so no port has to be open for the site, and nobody can go around Cloudflare to reach it. Good at home, where you may not want to open your router, or can't. Everything else is as behind Cloudflare, the certificates and their token included. How to set it up: <a href="#compose-a-cloudflare-tunnel">A Cloudflare Tunnel</a>.</li>
     <li><b>Without</b> (<code>BEHIND_CLOUDFLARE=false</code>): plain DNS records to your server, open to everyone, certificates from Let's Encrypt (<code>le</code>).</li>
   </ul>
 </section>
@@ -372,7 +373,7 @@ header.top .pup svg{display:block;width:100%;height:auto}
       <tr><td>Time zone</td><td>Like <code>Europe/Berlin</code>: the dashboards' days, the weekly summary and When to post use it</td></tr>
       <tr><td>Modules</td><td>Any of <code>analytics</code>, <code>social</code>, <code>live</code>, <code>monitoring</code>, comma-separated (<a href="#before-what-you-need">what each one is</a>)</td></tr>
       <tr><td>The live stream's address</td><td>Only with <code>live</code>: usually <code>live.</code> + your domain</td></tr>
-      <tr><td>Only Cloudflare reaches the site</td><td><code>true</code> or <code>false</code> (<a href="#before-cloudflare-or-not">above</a>)</td></tr>
+      <tr><td>Only Cloudflare reaches the site</td><td><code>true</code>, <code>tunnel</code> or <code>false</code> (<a href="#before-cloudflare-or-not">above</a>)</td></tr>
       <tr><td>Certificates</td><td><code>cf</code> behind Cloudflare, else <code>le</code> (<a href="#before-cloudflare-or-not">above</a>); <code>self</code> is Traefik's own certificate, <code>none</code> plain http</td></tr>
       <tr><td>Home-network-only names end in</td><td>A local domain your home DNS answers (Traefik's dashboard, TinyIce's admin and Grafana live there, reachable from private addresses only: <a href="#compose-the-home-network-only-names">which ones</a>). <code>localhost</code> if you have none</td></tr>
       <tr><td>ntfy server</td><td><code>https://ntfy.sh</code>, or your own; empty for no phone notifications. Not asked for a try-out (none then)</td></tr>
@@ -396,6 +397,7 @@ header.top .pup svg{display:block;width:100%;height:auto}
   <h2>Docker Compose</h2>
   <h3 id="compose-dns">DNS first</h3>
   <p>A try-out has no DNS yet: skip this, start it, and reach it as <a href="#tryout">Trying it at home first</a> says.</p>
+  <p>With a <a href="#compose-a-cloudflare-tunnel">Cloudflare Tunnel</a>, the names are set on the tunnel instead, in the next part.</p>
   <p>Point these names at the server (proxied, if behind Cloudflare). Setup printed the list for your modules:</p>
   <ul>
     <li>the site, and <code>www.</code> (the kit sends visitors from <code>www.</code> and <code>http://</code> on to <code>https://</code> and the site's own name)</li>
@@ -403,6 +405,30 @@ header.top .pup svg{display:block;width:100%;height:auto}
     <li><code>postiz.</code> (with <code>social</code>)</li>
     <li><code>grafana.</code> (with <code>monitoring</code>), if you want it outside home</li>
   </ul>
+  <h3 id="compose-a-cloudflare-tunnel">A Cloudflare Tunnel</h3>
+  <p>Only with <code>BEHIND_CLOUDFLARE=tunnel</code>, on Compose or Kubernetes. A small program, <code>cloudflared</code>, runs beside Traefik and keeps a connection open to Cloudflare, which sends the visitors through it. Your domain has to be on Cloudflare.</p>
+  <ol>
+    <li><b>Make the tunnel.</b> In Cloudflare's dashboard: Zero Trust → Networks → Tunnels → Create a tunnel, the <em>cloudflared</em> kind. Pick Docker and copy only the long string after <code>--token</code>: that's the token. It lets anyone run your tunnel, so keep it as private as a password.</li>
+    <li><b>Give the site the token:</b> <code>TUNNEL_TOKEN=</code> in <code>secrets/traefik.env</code>. Without it, <code>kit.sh</code> and <code>up.sh</code> stop and say so.</li>
+    <li><b>Start the site</b> (<a href="#compose-start">Compose</a>, <a href="#k8s-up">Kubernetes</a>). The tunnel's page in the dashboard then says <em>Healthy</em>.</li>
+    <li><b>Add a public hostname</b> on the tunnel for each of the site's names, the same list as in <a href="#compose-dns">DNS first</a>, <code>www.</code> included. All of them get the same settings:
+      <ul>
+        <li>Type <b>HTTPS</b>, URL <code>localhost:443</code> on Compose, <code>localhost:8443</code> on Kubernetes.</li>
+        <li>Under TLS, <b>No TLS Verify</b> on. Traefik's certificate is for your site's name, not <code>localhost</code>, and this last step never leaves the server.</li>
+      </ul></li>
+    <li><b>Check each name's DNS record.</b> Cloudflare makes the record for a new name, but doesn't replace one that's already there. Edit that one yourself: type CNAME, target <code>&lt;tunnel id&gt;.cfargotunnel.com</code> (the id is on the tunnel's page), proxied.</li>
+    <li><b>Turn on Always Use HTTPS</b> (your domain → SSL/TLS → Edge Certificates). The tunnel brings every visitor to Traefik over https, so Traefik can't tell who typed <code>http://</code>, and Cloudflare has to send them on.</li>
+  </ol>
+  <p>Then open the site from outside your network, a phone off Wi-Fi for instance. Ports 80 and 443 no longer need to be open or forwarded for it.</p>
+  <ul>
+    <li><b>Live:</b> the tunnel carries your listeners, not your streaming software, which still connects to port 8222 on the server's own address (<a href="#finish-live">Live</a>).</li>
+    <li><b>Other sites behind the same Traefik:</b> any route of yours that uses <code>cloudflare-only</code> follows this setting too, and answers 403 until its name is on the tunnel.</li>
+    <li><b>Your home network</b> can still come in directly, if its range is in <code>TRUSTED_EXTRA</code>.</li>
+    <li><b>On EKS or GKE</b> the site has no public load balancer in this mode: only the tunnel comes in. The stream's port keeps its own.</li>
+  </ul>
+  <p><b>Moving a running site to a tunnel, on Compose,</b> without turning visitors away: leave <code>BEHIND_CLOUDFLARE=true</code>, which lets the tunnel in as well. Do steps 1 and 2, start <code>cloudflared</code> alone with the command below, and do steps 4 to 6 one name at a time. When every name works, set <code>BEHIND_CLOUDFLARE=tunnel</code> and start the site as usual. Don't run a plain <code>up</code> before that: it stops <code>cloudflared</code> again.</p>
+  <div class="code"><pre>kit/kit.sh kit/sites/mysite --profile tunnel up -d cloudflared</pre></div>
+  <p>On Kubernetes <code>cloudflared</code> only runs with <code>tunnel</code> set, so visitors get 403 (or, on EKS and GKE, an error from Cloudflare) from that <code>up.sh</code> until each name's record is changed. Have the hostnames ready on the tunnel first, and pick a quiet moment.</p>
   <h3 id="compose-start">Start it</h3>
   <div class="code"><pre>kit/kit.sh kit/sites/mysite up -d</pre></div>
   <p>The first start downloads the images and sets up the analytics, a few minutes in all. <code>kit.sh</code> takes any <code>docker compose</code> command after the folder:</p>
@@ -483,7 +509,7 @@ TURNSTILE_SECRET_KEY=&lt;the secret key&gt;</pre></div>
   <h3 id="finish-phone">Phone notifications</h3>
   <p>In the ntfy app, subscribe to the topic in <code>NTFY_TOPIC</code> (<code>secrets/postiz.env</code>) on your ntfy server. Setup made up a long random one: on ntfy.sh anyone who knows a topic can read it, so keep it unguessable. The alerts use the same topic.</p>
   <h3 id="finish-live">Live</h3>
-  <p>In your streaming software, an Icecast stream: server <code>live.&lt;your site&gt;</code>, or the server's own address when the site is behind Cloudflare (which doesn't pass this port), port 8222 (or your <code>LIVE_PORT</code>), mount <code>/stream-ogg</code>, user <code>source</code>, password <code>TINYICE_SOURCE_PASSWORD</code> from <code>secrets/icecast.env</code>, format Ogg (Vorbis or Opus, either works). It goes straight to the stream server, not through Traefik (which would drop the audio). On Kubernetes, port 8222 is the <code>tinyice-source</code> Service's own outside address.</p>
+  <p>In your streaming software, an Icecast stream: server <code>live.&lt;your site&gt;</code>, or the server's own address when the site is behind Cloudflare, its proxy or a tunnel (neither passes this port), port 8222 (or your <code>LIVE_PORT</code>), mount <code>/stream-ogg</code>, user <code>source</code>, password <code>TINYICE_SOURCE_PASSWORD</code> from <code>secrets/icecast.env</code>, format Ogg (Vorbis or Opus, either works). It goes straight to the stream server, not through Traefik (which would drop the audio). On Kubernetes, port 8222 is the <code>tinyice-source</code> Service's own outside address.</p>
   <p>That port is all of TinyIce, its admin sign-in too, and it's plain http: when you stream from away, the source password crosses the internet unencrypted, and anyone who catches it could stream on your site. So keep the port to the addresses you stream from:</p>
   <ul>
     <li>A firewall rule on the server (or your cloud's) that lets only your own addresses reach port 8222 (your <code>LIVE_PORT</code>).</li>
@@ -518,7 +544,7 @@ k8s/build-images.sh --registry &lt;registry&gt;/creator-kit --platform linux/amd
   <div class="code"><pre>k8s/up.sh kit/sites/mysite selfhosted --render   # only writes what it would apply: data/k8s/rendered.yaml
 UP_TIMEOUT=1200 k8s/up.sh kit/sites/mysite selfhosted   # the first time: 20 minutes to be ready, not 5</pre></div>
   <p>It names the cluster <code>kubectl</code> points at and asks before using it. The first time takes a while (image downloads, the analytics' first start), hence the longer wait (<code>UP_TIMEOUT</code>, in seconds; later runs need no more than the usual 5 minutes). Ghost, traffic-analytics, Grafana and the bridge wait with <code>CreateContainerConfigError</code> until the analytics setup job has made its tokens: that's normal.</p>
-  <p>Then the outside addresses, for DNS:</p>
+  <p>Then the outside addresses, for DNS (with a <a href="#compose-a-cloudflare-tunnel">Cloudflare Tunnel</a>, only the stream's: the site's names are on the tunnel, and <code>up.sh</code> says whether it's connected):</p>
   <div class="code"><pre>kubectl -n &lt;short name&gt; get svc traefik tinyice-source    # EXTERNAL-IP</pre></div>
   <p>Point the site's names at <code>traefik</code>'s address and the streaming software at <code>tinyice-source</code>'s, then <a href="#finish">finish by hand</a> as on Compose. On EKS each address is a name (ending in <code>elb.amazonaws.com</code>), not a number: point the site's names at it with CNAME records (Cloudflare takes one for the bare domain too). <code>k8s/up.sh &lt;folder&gt; &lt;overlay&gt; --down</code> deletes the site from the cluster, volumes and all (name the overlay: without one it means <code>local</code>, the throwaway test cluster).</p>
 </section>

@@ -15,7 +15,8 @@ of the kit: `kit/CLAUDE.md`.
   SVG, shared `#kp-*` parts in a hidden defs block after `<body>`; no headphones there, only on the mark) in that
   guide's outfit; the tail wags and the head tilts on hover, props float or spin (all off under reduced motion).
 - `setup-guide.html` (by hand): requirements, Cloudflare or not, the folder (setup's questions), Compose, the try-out
-  and its switch to the real site, finishing by hand (mail, theme, redirects, the sign-up bot check `#finish-sign-up-bots`, Postiz, webhook, `#finish-numbers` in
+  and its switch to the real site, a Cloudflare Tunnel (`#compose-a-cloudflare-tunnel`, for Compose and Kubernetes; kit.sh's and up.sh's errors
+  name it), finishing by hand (mail, theme, redirects, the sign-up bot check `#finish-sign-up-bots`, Postiz, webhook, `#finish-numbers` in
   short with the Networks guide for each network, ntfy, streaming, Grafana), Kubernetes (overlays, images, up),
   EKS/GKE (what to make, in short; each step with its commands is the Cloud guide), the tests: keep it current with
   `setup.sh`'s questions and printed steps, `up.sh` and the overlays.
