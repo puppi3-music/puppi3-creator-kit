@@ -9,12 +9,12 @@
 {{- $mp3 := env "LIVE_MP3_MOUNT" | default "/stream-mp3" }}
 http:
   routers:
-    # Listening and the player pages, through Cloudflare only
+    # Listening and the player pages, through Cloudflare only (real-ip: TinyIce counts wrong passwords by address)
     tinyice:
       rule: "Host(`{{ $live }}`)"
       entryPoints: [{{ $ep }}]
       service: tinyice
-      middlewares: [cloudflare-only]
+      middlewares: [cloudflare-only, real-ip]
 {{- if ne $resolver "none" }}
       tls:{{ if eq $resolver "self" }} {}{{ else }}
         certResolver: {{ $resolver }}{{ end }}
@@ -59,9 +59,10 @@ http:
         certResolver: {{ $resolver }}{{ end }}
 {{- end }}
   middlewares:
+    # Nobody: a documentation-only address (TEST-NET-1), not loopback, where a tunnel's visitors arrive from
     tinyice-closed:
       ipAllowList:
-        sourceRange: ["127.0.0.1/32"]
+        sourceRange: ["192.0.2.255/32"]
     live-status-path:
       replacePath:
         path: /status-json.xsl

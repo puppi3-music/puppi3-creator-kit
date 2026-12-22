@@ -150,6 +150,9 @@ JSON
 # TinyIce's config, set up (else it waits for its web setup page): /stream-ogg for the streaming software, transcoded to
 # /stream-mp3 for listeners, with the burst sizes a live site runs with (a smaller mp3 burst leaves a slow
 # listener room before TinyIce's 512 KB ring jumps them). Passwords bcrypt-hashed, as TinyIce keeps them.
+# trusted_proxies: where Traefik connects from (Docker's networks, or a cluster's pods), whose X-Forwarded-For TinyIce
+# believes. Without it five wrong passwords through Traefik, from anyone, lock out everyone who comes through it.
+# Private ranges, not one network's: Docker's isn't made yet here, and the config moves between Compose and a cluster.
 bcrypt() {
     if python3 -c 'import bcrypt' 2>/dev/null; then
         python3 -c 'import bcrypt,sys; print(bcrypt.hashpw(sys.argv[1].encode(), bcrypt.gensalt(12)).decode())' "$1"
@@ -175,6 +178,7 @@ cfg = {
     "admin_user": e["ADMIN_USER"], "admin_password": e["ADMIN_HASH"], "admin_email": e["EMAIL"],
     "hostname": e["LIVE"], "page_title": e["NAME"], "page_subtitle": "Live",
     "visible_mounts": {}, "fallback_mounts": {}, "setup_complete": True,
+    "trusted_proxies": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
 }
 open(sys.argv[1], 'w').write(json.dumps(cfg, indent=2) + '\n')
 PY

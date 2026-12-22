@@ -23,13 +23,16 @@ services:
       - traefik.http.routers.tinyice.tls=true
       - traefik.http.routers.tinyice.tls.certresolver=${TLS_RESOLVER:-cf}
       # Listening, the player pages and stream input (the streaming software, also from outside home) stay public, through
-      # Cloudflare only (traefik/dynamic/cloudflare-only.yml).
-      - traefik.http.routers.tinyice.middlewares=cloudflare-only@file
+      # Cloudflare only (traefik/dynamic/cloudflare-only.yml), then real-ip (real-ip.yml): TinyIce counts wrong passwords
+      # by the address Traefik passes on (its config's trusted_proxies), so it must be the visitor's own, not one they
+      # put in front of X-Forwarded-For.
+      - traefik.http.routers.tinyice.middlewares=cloudflare-only@file,real-ip@file
       - traefik.http.services.tinyice.loadbalancer.server.port=8080
       # TinyIce's admin (sign-in, /admin, its API and API docs, metrics) is closed on LIVE_HOST
       # (403 for everyone: visitors all arrive through Cloudflare, so "home only" can't be told apart there).
-      # Use it at http://tinyice.<LAN_DOMAIN> (home network only) instead.
-      - traefik.http.middlewares.tinyice-closed.ipallowlist.sourcerange=127.0.0.1/32
+      # Use it at http://tinyice.<LAN_DOMAIN> (home network only) instead. The one address let in is a documentation-only
+      # one (TEST-NET-1) nobody connects from; not loopback, which is where a Cloudflare Tunnel's visitors arrive from.
+      - traefik.http.middlewares.tinyice-closed.ipallowlist.sourcerange=192.0.2.255/32
       - traefik.http.routers.tinyice-admin.rule=Host(`${LIVE_HOST:-live.${SITE_HOST:?set it in the site's profile}}`) &&
         (PathPrefix(`/admin`) || Path(`/login`) || Path(`/logout`) ||
         PathPrefix(`/api`) || Path(`/metrics`))

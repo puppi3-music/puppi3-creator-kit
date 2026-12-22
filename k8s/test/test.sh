@@ -497,6 +497,7 @@ wait_for "with a relay pod killed, listening still works" 5 third && ok "with a 
 k rollout status deploy/tinyice-relay --timeout=120s >/dev/null && ok "the relay comes back" || fail "the relay comes back"
 stop_src
 check "TinyIce's admin is closed on the public name" [ "$(code "${CF[@]}" https://live.kit.test/admin)" = 403 ]
+check "...and the public name passes TinyIce the visitor's address (real-ip; its config believes Traefik)" eval 'api routers | python3 -c "import json,sys; r={x[\"name\"]: x for x in json.load(sys.stdin)}; sys.exit(r[\"tinyice@file\"][\"middlewares\"] != [\"cloudflare-only@file\", \"real-ip@file\"])" && k exec deploy/tinyice -c tinyice -- cat /data/config.json | python3 -c "import json,sys; sys.exit(not json.load(sys.stdin)[\"trusted_proxies\"])"'
 check "...and answers on tinyice.<LAN_DOMAIN>" [ "$(code --connect-to tinyice.localhost:80:127.0.0.1:9080 http://tinyice.localhost/)" = 200 ]
 
 echo "== live mounts renamed (as in TinyIce's admin)"

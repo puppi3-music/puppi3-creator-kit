@@ -16,6 +16,12 @@ admin). What visitors see of it, the LIVE NOW bar, is in the theme (`kit/theme/`
   `advanced_mounts./stream-mp3.burst_size` at 131072: TinyIce's ring is a fixed 512 KB and its default burst is all of
   it, which leaves a listener no slack, so a slow one gets jumped mid-frame (a "record scratch"). TinyIce reads it at
   start: restart it after a change.
+- Wrong passwords: TinyIce bans an address after 5. `trusted_proxies` in its config says whose `X-Forwarded-For` it
+  believes, so it must cover Traefik's address (Docker's networks; a cluster's pods), or Traefik is what gets banned and
+  everyone coming through it with it (tried on 2.12.3: the 6th request is dropped, whoever sends it). It takes the
+  leftmost address, which a visitor can write, so the public router has `real-ip` after `cloudflare-only`. setup.sh
+  writes the private ranges; a config from before that needs it added by hand, then TinyIce restarted. The admin router's
+  `tinyice-closed` lets in only 192.0.2.255 (nobody): loopback is where a Cloudflare Tunnel's visitors arrive from.
 - The image is pinned by digest (TinyIce 2.12.3). Hosts and paths come from the instance profile: `SITE_HOST` and
   `DATA_DIR` (required), `LIVE_HOST`, `LAN_DOMAIN` (`instances/CLAUDE.md`).
 - On Kubernetes (`k8s/components/live/`) the same TinyIce takes the stream, and Icecast 2 relays serve listeners'

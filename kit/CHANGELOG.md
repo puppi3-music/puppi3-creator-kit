@@ -63,6 +63,23 @@ dashboard the kit doesn't have yet; Grafana still can't read staff logins, sessi
 
 **Restarts:** none.
 
+### Wrong passwords on the live stream's server lock out only whoever typed them
+
+TinyIce, the live module's stream server, bans an address after five wrong passwords. Every visitor reached it under
+Traefik's address, so five wrong tries by anyone banned everyone listening through the site. Traefik now passes on the
+visitor's own address, and a site made from this version on tells TinyIce to believe it. A site that already has the
+live module needs that line added by hand, once. TinyIce's admin pages also stay closed on the public name with the new
+Cloudflare Tunnel.
+
+**Your site:** only with the live module, and not during a stream. On Compose, after the usual update, open
+`data/icecast/tinyice-data/config.json` in your site's folder, add this line right after the first `{`, then run
+`kit/kit.sh <your site's folder> restart tinyice`:
+`"trusted_proxies": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],`
+On Kubernetes the file is on TinyIce's volume, `/data/config.json` in the `tinyice` deployment: add the same line
+there, then restart that deployment.
+
+**Restarts:** TinyIce, a few seconds, at the update and again after the line: a stream running then is cut off.
+
 ### For contributors: the Kubernetes test's social preview check
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
