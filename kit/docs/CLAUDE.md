@@ -37,7 +37,8 @@ of the kit: `kit/CLAUDE.md`.
   `cloud.env.example`, `k8s/migrate/` and `up.sh`.
 - `operations-guide.html` (by hand): updating (git pull, `pull --ignore-buildable`, images, theme and redirects by
   `git diff` from the noted version), backups (the folder plus Compose's four Tinybird volumes,
-  `<ID_PREFIX>_tinybird_*`/`_traffic_analytics_data`, which `down -v` deletes; stopped tar, running dumps, restore
+  `<ID_PREFIX>_tinybird_*`/`_traffic_analytics_data`, which `down -v` deletes, and a fifth, `_access-log-raw`, Traefik's
+  log's minute in memory: once the site is stopped it's empty, so its copy is too, tried 2026-12-22; stopped tar, running dumps, restore
   through `kit.sh create` so Compose owns the volumes; Kubernetes), moving (another machine; `to-cloud.sh`/`to-nas.sh`
   for a kit site: a second folder for the cluster, same `ID_PREFIX` and secrets), troubleshooting (the alerts and
   what each means, `#trouble-alerts`: keep it current with `stacks/monitoring/grafana/alerts.yml`; sharing a post
@@ -50,15 +51,19 @@ of the kit: `kit/CLAUDE.md`.
 - `theme-guide.html` (by hand, for the site's owner): the kit's theme (Source plus the kit's parts; installing and
   updating it), Source's settings as Ghost Admin shows them (`kit/theme/package.json`'s `config.custom`; Ghost Admin's
   own labels and menu paths, like Settings → Theme → Change theme, Customize's Brand and Theme tabs, Labs → Redirects
-  → Edit, are in the Ghost image's admin bundle, `core/built/admin/assets/settings-*.js` and
-  `design-and-theme-modal-*.js`: check them there after a Ghost update, as all the guides name them), the LIVE NOW
+  → Edit, are in the Ghost image's admin bundle, `core/built/admin/assets/settings-*.js`,
+  `design-and-theme-modal-*.js` and, from 6.84, `main-content-*.js` (Labs' rows): check them there after a Ghost
+  update, as all the guides name them. Checked at 6.84.2: all as before but Redirects' buttons, now Edit and a ⋯
+  menu with Upload file and Download file), the LIVE NOW
   bar, the Social preview button, the platforms `kit.js` gives icons ("Links to your other platforms", `#platforms`),
   the short links (`kit/redirects.yaml`), another theme (what it lacks, adding the kit's parts from
   `kit/theme/KIT.md`), and a mascot's extras a theme of one's own can feed (`#own-a-mascot-s-extras`: seasonal
   pictures in `assets/images/pfp/` with `seasons.json` and the everyday `usual.png`, the pets route). Keep it current with `kit/theme/` and
   `kit/redirects.yaml`.
 - `posting-guide.html` (for whoever posts: the bridge's tags, captions, media, notifications, finishing Instagram and
-  TikTok) and `analytics-guide.html` (each dashboard, the verdicts, boosts, When to post) are by hand too: keep them current
+  TikTok; and what a script can send to a post's Social preview, a table of the ten saves: keep it true to
+  `stacks/postiz/ghost-bridge/pages/preview-routes.mjs` and `config.mjs`'s limits) and `analytics-guide.html` (each
+  dashboard, the verdicts, boosts, When to post) are by hand too: keep them current
   with the bridge (`stacks/postiz/ghost-bridge/share/CLAUDE.md` for posting,
   `stacks/postiz/ghost-bridge/stats/CLAUDE.md` for the numbers) and the dashboards. The Posting guide's notifications
   include the seasonal profile picture reminder (a theme with outfits only), the Analytics guide the pets panels

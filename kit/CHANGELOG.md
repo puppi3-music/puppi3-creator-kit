@@ -9,6 +9,14 @@ lines, since GitHub's release notes break wherever the text does.
 
 ## 1.8.2 (not released yet)
 
+**All of it at once:** take a backup first (the Operations guide's Backups): Ghost and Postiz both change their
+databases the first time they start on this version, and the backup is the only way back. Then, at a quiet hour with
+nothing about to be posted and no stream running, `kit/kit.sh <folder> up -d` (Compose) or
+`k8s/up.sh <folder> <overlay>` (Kubernetes) brings everything below: a minute or two without the site while Ghost
+starts, a few minutes without Postiz. Afterwards, with the live module, add one line to TinyIce's settings (Wrong
+passwords on the live stream's server, below), and close Postiz's sign-ups if `kit/kit.sh` warns that they're open.
+There's no theme to upload this time.
+
 ### The Social preview's settings can be set by a script
 
 A draft's Social preview (its own captions, the on-screen hooks, the Reel and TikTok covers, the Story's time,

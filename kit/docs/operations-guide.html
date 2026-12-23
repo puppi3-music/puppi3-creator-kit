@@ -284,7 +284,7 @@ header.top .pup svg{display:block;width:100%;height:auto}
   <p>An update is a newer copy of the kit. Your version is in <code>kit/VERSION</code>, and <code>kit/CHANGELOG.md</code> says what each one changes for a running site: read it before updating. Most of it takes effect the next time the site starts: the stacks, Traefik's routes, the bridge, and the dashboards and alerts (made again for your site at every start). Two things you upload yourself: the theme and the short links. Your <code>site.env</code>, <code>secrets/</code> and <code>data/</code> are never touched.</p>
   <h3 id="upgrade-before">Before you update</h3>
   <ul>
-    <li><b>Take a <a href="#backup">backup</a>.</b> Ghost moves its database forward when a newer Ghost starts, and an older Ghost can't read it afterwards. The backup is the only way back.</li>
+    <li><b>Take a <a href="#backup">backup</a>.</b> Ghost moves its database forward when a newer Ghost starts, and an older Ghost can't read it afterwards. Postiz does the same with its own. The backup is the only way back.</li>
     <li><b>Note where you are</b>, so you can see what changed and come back to it:
 <div class="code"><pre>git rev-parse --short HEAD          # write this down</pre></div></li>
     <li>Pick a quiet moment: no live show, nothing scheduled to publish in the next few minutes.</li>
@@ -305,19 +305,19 @@ k8s/up.sh kit/sites/mysite &lt;overlay&gt;</pre></div>
 <div class="code"><pre>git diff --stat &lt;the version you noted&gt; HEAD -- kit/theme kit/redirects.yaml</pre></div>
   <ul>
     <li><b>The theme</b> changed: download <code>puppi3-creator-kit-theme.zip</code> from <a href="https://github.com/puppi3-music/puppi3-creator-kit/releases">the new version's release</a> and upload it in Ghost (Settings → Theme → Change theme → Upload theme). Ghost asks whether to overwrite the theme it has: <b>Overwrite</b>. Its settings, like the Live stream URL, stay as they were.</li>
-    <li><b>The short links</b> changed: upload <code>kit/redirects.yaml</code> again (Settings → Labs (under Advanced) → Open → Beta features → Redirects → Upload redirects file). If you've added redirects of your own, an upload would replace them: add the kit's new lines with <b>Edit</b>, beside the upload, instead.</li>
+    <li><b>The short links</b> changed: upload <code>kit/redirects.yaml</code> again (Settings → Labs (under Advanced) → Open → Beta features → Redirects → the <b>⋯</b> button → Upload file). If you've added redirects of your own, an upload would replace them: add the kit's new lines with <b>Edit</b>, beside that button, instead.</li>
   </ul>
   <h3 id="upgrade-new-settings">New settings</h3>
   <p>A new setting starts with its default, so nothing needs adding for the site to keep working. To see what's new:</p>
 <div class="code"><pre>git diff &lt;the version you noted&gt; HEAD -- instances/example.env stacks/*/.env.example kit/examples k8s/examples</pre></div>
   <p>The <a href="settings-reference.html">Settings reference</a> explains each one.</p>
   <h3 id="upgrade-going-back">Going back</h3>
-  <p>If the new version misbehaves: <code>git checkout &lt;the version you noted&gt;</code>, put the backup back (<a href="#backup-restore">below</a>), and start the site again. Putting back only the old code isn't enough once a newer Ghost has updated the database. Later, to try a newer version again: <code>git checkout main</code> (or the branch you follow), then update as above.</p>
+  <p>If the new version misbehaves: <code>git checkout &lt;the version you noted&gt;</code>, put the backup back (<a href="#backup-restore">below</a>), and start the site again. Putting back only the old code isn't enough once a newer Ghost or Postiz has updated its database. Later, to try a newer version again: <code>git checkout main</code> (or the branch you follow), then update as above.</p>
 </section>
 
 <section id="backup">
   <h2>Backups</h2>
-  <p>A site's folder holds nearly everything: <code>site.env</code>, <code>secrets/</code> and <code>data/</code> (Ghost's database and files, Postiz's databases and uploads, the bridge's history, the stream server's settings, Grafana's and Prometheus's data). The exception is the analytics: on Compose, Tinybird keeps its data in four Docker volumes named after the site's short name (<code>ID_PREFIX</code>): <code>&lt;short name&gt;_tinybird_clickhouse</code>, <code>_tinybird_redis</code>, <code>_tinybird_files</code> and <code>_traffic_analytics_data</code>. A backup that leaves them out loses the visitor numbers, nothing else.</p>
+  <p>A site's folder holds nearly everything: <code>site.env</code>, <code>secrets/</code> and <code>data/</code> (Ghost's database and files, Postiz's databases and uploads, the bridge's history, the stream server's settings, Grafana's and Prometheus's data). The exception is the analytics: on Compose, Tinybird keeps its data in four Docker volumes named after the site's short name (<code>ID_PREFIX</code>): <code>&lt;short name&gt;_tinybird_clickhouse</code>, <code>_tinybird_redis</code>, <code>_tinybird_files</code> and <code>_traffic_analytics_data</code>. A backup that leaves them out loses the visitor numbers, nothing else. A fifth volume, <code>_access-log-raw</code>, is memory only (a minute of Traefik's requests on their way to <a href="#trouble-access-log">its log</a>): its copy in a backup is empty.</p>
   <div class="note warn"><b class="label">Never down -v</b><p><code>kit/kit.sh &lt;folder&gt; down -v</code> deletes those volumes, and with them every visitor count. Use <code>stop</code> or <code>down</code> without <code>-v</code>, unless you're removing the site for good.</p></div>
   <p>A backup holds the site's passwords and keys (<code>secrets/</code>). Keep it somewhere private, and keep one copy away from the machine that runs the site.</p>
   <h3 id="backup-everything">Everything, with the site stopped</h3>
