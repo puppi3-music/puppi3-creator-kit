@@ -1,6 +1,6 @@
 services:
   ghost:
-    image: ghost:6.69.0-alpine
+    image: ghost:6.84.2-alpine
     container_name: website-puppi3
     restart: unless-stopped
     user: 1002:1003
@@ -138,7 +138,7 @@ services:
   # Copies the Tinybird schema files that ship inside the Ghost image, then idles
   # (stays "running" so a stack manager shows the stack as active)
   tinybird-sync:
-    image: ghost:6.69.0-alpine
+    image: ghost:6.84.2-alpine
     user: root
     entrypoint:
       - sh
@@ -186,6 +186,7 @@ services:
         condition: service_healthy
       tinybird-sync:
         condition: service_healthy
+        restart: true   # a new Ghost brings new schema files: newer Composes leave tb-setup running without this
     healthcheck:
       test:
         - CMD

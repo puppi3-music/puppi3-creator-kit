@@ -7,6 +7,178 @@ From 1.2.2 on, each change has a `###` heading saying what it does, a short para
 (what to run, if anything) and **Restarts:** (what goes down, and for how long), each its own paragraph. The release workflow joins wrapped
 lines, since GitHub's release notes break wherever the text does.
 
+## 1.8.2 (not released yet)
+
+### The Social preview's settings can be set by a script
+
+A draft's Social preview (its own captions, the on-screen hooks, the Reel and TikTok covers, the Story's time,
+caption and sticker, the featured link, the framing, the extra notifications) could only be changed on the page itself,
+signed in to Ghost Admin. A script of yours can now set them too, with a Ghost Admin API token from a custom
+integration's key, the same kind of token Ghost's own Admin API takes. The bridge asks your Ghost whether it accepts the
+token before saving anything. Sharing a post again, and seeing the pages, still need Ghost Admin's sign-in.
+
+**Your site:** the usual update; nothing changes unless a script uses it.
+
+**Restarts:** the bridge, a few seconds (no share is cut short: it waits for one in progress).
+
+### A Cloudflare Tunnel instead of open ports
+
+A site can now be reached through a Cloudflare Tunnel: the server connects out to Cloudflare, so ports 80 and 443
+needn't be open, and nobody can go around Cloudflare to the server. It's a third choice for `BEHIND_CLOUDFLARE`, `tunnel`,
+beside `true` and `false`, on Docker Compose and Kubernetes. On EKS and GKE the site then has no public load balancer.
+
+**Your site:** the usual update; nothing changes unless you switch to it. The Setup guide's "A Cloudflare Tunnel" has
+the steps, and how to move a running Compose site without turning visitors away.
+
+**Restarts:** Traefik, a few seconds, at this update and again when you switch.
+
+### A log of errors and sign-in attempts (Docker Compose)
+
+Traefik now keeps the requests that ended in an error and every sign-in attempt, for 14 days, in
+`data/traefik/logs/`, so you can see who has been trying to get in. Only root can read it. It has visitors' addresses
+and browsers, but no cookies, no passwords and nothing after a `?` in an address, where sign-in links carry their
+secret. All other requests are dropped within a minute and never reach the disk. The Operations guide says how to read it.
+
+**Your site:** the usual update. A new small container, `access-log`, does the sorting.
+
+**Restarts:** Traefik, a few seconds (the same restart as above).
+
+### Kubernetes: certificates survive Traefik's restarts
+
+When Traefik's pod was recreated, the cluster loosened the permissions on Let's Encrypt's files, and Traefik then
+left Let's Encrypt out, so the site could end up without a valid certificate. They're now put right before Traefik
+starts.
+
+**Your site:** on Kubernetes, the usual update; nothing to do on Compose.
+
+**Restarts:** Traefik, a few seconds.
+
+### Grafana's read-only login: three more things it can read
+
+Grafana's login to Ghost's database can now also read when members signed in, who is signed in to Ghost Admin
+(email, address, browser and time), and who asked for a sign-up or sign-in link in the last day. The last two go
+through views that leave out everything secret, the links themselves included. They're for a Security dashboard the kit
+doesn't have yet; Grafana still can't read staff logins, sessions, sign-in links, API keys or Ghost's settings.
+
+**Your site:** the usual update; nothing shows yet.
+
+**Restarts:** none.
+
+### Wrong passwords on the live stream's server lock out only whoever typed them
+
+TinyIce, the live module's stream server, bans an address after five wrong passwords. Every visitor reached it under
+Traefik's address, so five wrong tries by anyone banned everyone listening through the site. Traefik now passes on the
+visitor's own address, and a site made from this version on tells TinyIce to believe it. A site that already has the
+live module needs that line added by hand, once. TinyIce's admin pages also stay closed on the public name with the new
+Cloudflare Tunnel.
+
+This covers visitors who come through the site. On the stream's own port, 8222, someone on your own network can still get
+round the ban, so keep that port closed to everyone but your streaming software: the Setup guide's Live says how.
+
+**Your site:** only with the live module, and not during a stream. On Compose, after the usual update, open
+`data/icecast/tinyice-data/config.json` in your site's folder, add this line right after the first `{`, then run
+`kit/kit.sh <your site's folder> restart tinyice`:
+`"trusted_proxies": ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],`
+On Kubernetes the file is on TinyIce's volume, `/data/config.json` in the `tinyice` deployment: add the same line
+there, then restart that deployment.
+
+**Restarts:** TinyIce, a few seconds, at the update and again after the line: a stream running then is cut off.
+
+### Your own Traefik middlewares on Postiz and the social previews
+
+`SITE_MIDDLEWARES` adds middlewares of your own (your response headers, for example) to the site's pages.
+`SOCIAL_MIDDLEWARES` in `site.env` now does the same for Postiz and the drafts' social previews. It's a comma list too, but
+each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know makes those pages answer 404.
+
+**Your site:** the usual update; nothing changes unless you set it.
+
+**Restarts:** none, or Postiz and the bridge once if you set it.
+
+### Traefik 3.7.23
+
+Traefik goes from 3.7.13 to 3.7.23, the newest 3.7, with its security and bug fixes. Nothing in the kit's routes or
+settings had to change. Its log may show a new warning about post-quantum TLS options; it's harmless.
+
+**Your site:** the usual update.
+
+**Restarts:** Traefik, a few seconds without the site (the same restart as above).
+
+### Ghost 6.84.2
+
+Ghost goes from 6.69.0 to 6.84.2. The versions between fix security holes: a staff member's profile could be used to take
+over the owner's account, and members' accounts could be taken over. Update soon. Your posts, members, settings, theme and
+page views stay, and everyone stays signed in. Ghost Admin's editor looks a little different: Ghost rebuilt it.
+
+Ghost changes its database the first time the new version starts, and 6.69.0 can't run on the changed one: the backup
+you take before updating is the only way back.
+
+A new Ghost also brings new files for its analytics. On Docker Compose, newer versions of Compose left the container that
+installs them (`tb-setup`) as it was, so they could stay uninstalled. It now runs again whenever Ghost's version changes.
+
+**Your site:** take a backup first (the Operations guide's Backups), at a quiet hour, then the usual update. Don't stop
+Ghost while it starts.
+
+**Restarts:** Ghost, a minute or two without the site.
+
+### Postiz 2.30.1
+
+Postiz goes from 2.24.0 to 2.30.1. Several of the versions between are marked by Postiz as security updates to install
+as soon as possible. Your channels, scheduled posts and API key stay, and the bridge works with it as before.
+
+Postiz changes its database the first time the new version starts, and 2.24.0 isn't meant to run on the changed one:
+the backup you take before updating is the only way back.
+
+**Your site:** take a backup first (the Operations guide's Backups), at a time when nothing is about to be posted. Then
+the usual update. Afterwards, look at Postiz's calendar and channels.
+
+**Restarts:** Postiz, a few minutes. A post due in that time goes out when it's back.
+
+### Security updates for the databases, Temporal, Grafana and Prometheus
+
+The programs around Ghost and Postiz move to their newest security fixes: PostgreSQL 17.12 and 16.16, Redis 7.2.17,
+Temporal 1.28.4 and its web page 2.61.0, Grafana 13.2.9, Prometheus 3.13.7 (from 3.5.0), cAdvisor 0.61.1, node-exporter
+1.13.1, blackbox-exporter 0.30.0, and Node.js 24.24.0 under the bridge. On Kubernetes also json-exporter 0.8.0, Google's
+Cloud SQL proxy 2.28.4, and Alpine 3.22.8 under the stream's relays. Your posts, channels, scheduled jobs, dashboards and
+their history stay.
+
+PostgreSQL's notes ask for two kinds of index to be rebuilt after this update. The kit's databases have neither, so
+there's nothing to rebuild.
+
+**Your site:** the usual update.
+
+**Restarts:** Postiz with its databases and Temporal, a few minutes (the same restart as above); Grafana and Prometheus,
+a minute without the dashboards; the bridge, a few seconds.
+
+### A warning while anyone can make a Postiz account
+
+Setup leaves Postiz's sign-ups open so you can make your own account. `kit/kit.sh` now says so after every `up` until
+they're closed, since anyone who finds the address could make one too.
+
+**Your site:** if you see the warning and your account is made, set `POSTIZ_DISABLE_REGISTRATION=true` in
+`secrets/postiz.env` and run `up -d` again. On Kubernetes nothing warns you: check that line yourself, then run
+`k8s/up.sh` again.
+
+**Restarts:** none, or Postiz once when you close sign-ups.
+
+### Grafana: the Page dashboard's top bar says just "Page"
+
+It used to repeat the page's address, which comes from the link that opened the dashboard, so a link made by someone
+else could put text of their own in the bar. The page is still named in the dashboard's Page menu.
+
+**Your site:** the usual update.
+
+**Restarts:** none.
+
+### For contributors: the Kubernetes test's social preview and stream checks
+
+`k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
+it read only the start of the page, which failed the check now that the page is bigger. The test now also types five wrong
+stream passwords as one visitor and checks that TinyIce bans that visitor and nobody else.
+
+**Your site:** nothing to do.
+
+**Restarts:** none.
+
 ## 1.8.1
 
 ### Bots kept off the sign-up form (optional)

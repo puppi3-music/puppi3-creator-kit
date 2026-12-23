@@ -21,14 +21,16 @@
 #   - k3d-gke: MySQL and Postgres through each pod's Cloud SQL proxy (the forwarder standing in), no Services for them,
 #     the Jobs with a proxy finishing, Postiz's and Temporal's logins made, every volume on standard-rwo
 #   - Cloudflare-only: a visitor from outside Cloudflare's ranges gets 403; from a trusted address the site loads
-#     through Traefik (https on its own certificate: TLS_RESOLVER=self); with BEHIND_CLOUDFLARE=false, from anywhere
+#     through Traefik (https on its own certificate: TLS_RESOLVER=self); with BEHIND_CLOUDFLARE=false, from anywhere;
+#     tunnel: rendered with cloudflared in Traefik's pod (a cloud's Service a ClusterIP), up.sh refusing it without a
+#     token and stopping on a bad one with cloudflared's reason, loopback in (port-forward standing in), any other 403
 #   - Traefik runs its own image, the kit's plugins (a ConfigMap) load, no router or middleware in error, the dashboard on
 #     traefik.<LAN_DOMAIN>
 #   - Ghost's mail settings from the site's secrets/ghost-mail.env; Prometheus's ClusterRole without nodes/proxy;
 #     LIVE_SOURCE_RANGES as tinyice-source's loadBalancerSourceRanges
 #   - Ghost with the kit's theme (uploaded through the Admin API) and a post; killing the Ghost and MySQL pods brings
 #     them back with the theme, its settings and the post
-#   - a change to the profile that isn't Ghost's (BEHIND_CLOUDFLARE) leaves the Ghost pod running
+#   - a change to the profile that isn't Ghost's (BEHIND_CLOUDFLARE: true, tunnel, false) leaves the Ghost pod running
 #   - Ghost's files in a bucket (the local overlay's in-cluster S3 gateway): an uploaded image, sound and file land in
 #     it under content/images|media|files/ (the NAS's layout), none on Ghost's volume; Ghost serves them at the
 #     site's own /content/... addresses (same bytes, a resized image made and kept in the bucket, byte ranges for
@@ -38,8 +40,8 @@
 #     with page-hit-country's country; Ghost Admin's GET-only stats route answers, Tinybird's other API doesn't
 #   - live: ffmpeg streams Ogg to TinyIce's port like the streaming software; /live-status.json shows it; a listener through
 #     Traefik gets the 320 kbps mp3 from a relay, and it's the tone; the source drops out and reconnects with another tone,
-#     which the relays carry; a relay pod killed doesn't stop listening; TinyIce's admin 403 on the public name, open on
-#     tinyice.<LAN_DOMAIN>
+#     which the relays carry; a relay pod killed doesn't stop listening; five wrong passwords through Traefik, each claiming
+#     another address, ban that visitor and nobody else; TinyIce's admin 403 on the public name, open on tinyice.<LAN_DOMAIN>
 #   - both mounts renamed in the running TinyIce's config (as its admin would): k8s/up.sh takes the new names, a stream
 #     to the new source mount reaches listeners of the new mp3 mount, from a relay
 #   - social: Postiz through Traefik on postiz.<SITE_HOST> (Cloudflare-only, real-ip); the webhook, the theme's clicks and the social preview
@@ -168,6 +170,28 @@ svc = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d and d["kind"] == "S
 sys.exit(not svc or svc[0]["spec"].get("loadBalancerSourceRanges") != ["203.0.113.7/32", "198.51.100.0/24"])
 PY
 cp "$SP/site.env.bak" "$S/site.env"
+# BEHIND_CLOUDFLARE=tunnel: cloudflared in Traefik's pod with the token from Secret traefik; at home the load balancer
+# stays (the LAN's way in), a cloud's goes; loopback is trusted either way
+profile BEHIND_CLOUDFLARE tunnel
+check "up.sh refuses tunnel without TUNNEL_TOKEN (before any cluster)" bash -c "! '$K8S/up.sh' '$S' local --yes >/dev/null 2>&1"
+for o in local eks; do
+    "$K8S/up.sh" "$S" $o --render >/dev/null 2>&1 && cp "$S/data/k8s/rendered.yaml" "$SP/tunnel-$o.yaml"
+    check "tunnel ($o): cloudflared beside Traefik, its token from Secret traefik, the Service $([ $o = local ] && echo "still a LoadBalancer" || echo "a ClusterIP")" \
+        python3 - "$SP/tunnel-$o.yaml" $o <<'PY2'
+import sys, yaml
+docs = [d for d in yaml.safe_load_all(open(sys.argv[1])) if d]
+dep = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "traefik")
+cs = {c["name"]: c for c in dep["spec"]["template"]["spec"]["containers"]}
+tok = cs["cloudflared"]["env"][0]["valueFrom"]["secretKeyRef"]
+svc = next(d for d in docs if d["kind"] == "Service" and d["metadata"]["name"] == "traefik")["spec"]
+want = ("LoadBalancer", "Local") if sys.argv[2] == "local" else ("ClusterIP", None)
+sys.exit(not (tok["name"].startswith("traefik-") and tok["key"] == "TUNNEL_TOKEN"
+              and any(a.startswith("--entrypoints.https.forwardedHeaders.trustedIPs=127.0.0.1/32,::1/128,") for a in cs["traefik"]["args"])
+              and (svc["type"], svc.get("externalTrafficPolicy")) == want))
+PY2
+done
+check "tunnel (eks) validates" kubeconform -strict -kubernetes-version 1.35.0 "$SP/tunnel-eks.yaml"
+cp "$SP/site.env.bak" "$S/site.env"
 if [ "$RENDER_ONLY" = 1 ]; then
     if [ "$fails" = 0 ]; then echo "all passed (render only)"; else echo "$fails failed"; fi
     exit $(( fails > 0 ? 2 : 0 ))
@@ -207,6 +231,9 @@ profile TRUSTED_EXTRA "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 up
 site_cf() { [ "$(code "${CF[@]}" https://kit.test/)" = 200 ]; }
 wait_for "the site loads through Traefik from a trusted address" 30 site_cf && ok "the site loads through Traefik from a trusted address"
+# (that change made a new Traefik pod, on a volume that already had the files)
+check "a new Traefik pod keeps Let's Encrypt: its files are 600, no resolver left out" \
+    eval '[ "$(k exec deploy/traefik -c traefik -- sh -c "stat -c %a /letsencrypt/acme.json /letsencrypt/acme-le.json" | tr "\n" " ")" = "600 600 " ] && ! k logs deploy/traefik -c traefik | grep -q "resolve is skipped"'
 
 echo "== Traefik"
 api() { curl "${R[@]}" "http://traefik.localhost/api/http/$1"; }
@@ -312,7 +339,9 @@ check "...and Temporal answers Postiz's search for a post's running job" \
 check "...with no Elasticsearch" eval '! k get statefulset postiz-temporal-elasticsearch >/dev/null 2>&1'
 check "the theme's clicks reach the bridge" [ "$(code "${CF[@]}" -X POST "https://kit.test/.site/click?kind=out&to=https%3A%2F%2Fexample.com%2F&from=%2F")" = 204 ]
 preview() { curl "${R[@]}" "${CF[@]}" https://kit.test/ghost/social-preview/00000000-0000-0000-0000-000000000000/; }
-check "the social preview route reaches the bridge (off without an Admin API key)" eval 'preview | grep -q "Social previews are off"'
+# (not grep -q: it stops reading at the match, curl's write of the rest of the 30 KB page fails, and pipefail
+# fails the check)
+check "the social preview route reaches the bridge (off without an Admin API key)" eval 'preview | grep "Social previews are off" >/dev/null'
 check "the bridge has Tinybird's tokens" eval '[ -n "$(bridge printenv tinybird__adminToken)" ]'
 
 echo "== monitoring"
@@ -466,8 +495,25 @@ k delete pod "$(k get pod -l app=tinyice-relay -o jsonpath='{.items[0].metadata.
 third() { mp3 third && near "$(pitch third)" 880; }
 wait_for "with a relay pod killed, listening still works" 5 third && ok "with a relay pod killed, listening still works"
 k rollout status deploy/tinyice-relay --timeout=120s >/dev/null && ok "the relay comes back" || fail "the relay comes back"
+# TinyIce's ban: five wrong stream passwords as one visitor through Traefik, each claiming another address in
+# X-Forwarded-For. They go in by loopback in Traefik's pod (kubectl port-forward, as for the tunnel below), which real-ip
+# believes about CF-Connecting-IP as it does Cloudflare; through the load balancer it passes on the connecting address
+# instead, here a cluster node's, another one each time. /stream-ogg is TinyIce's own (the relays, which serve the mp3,
+# ban nobody)
+kubectl -n kittest port-forward "$(k get pod -l app=traefik -o name | head -1)" 18444:8443 >/dev/null 2>&1 & pf=$!
+for _ in $(seq 20); do nc -z 127.0.0.1 18444 2>/dev/null && break; sleep 0.5; done
+as() { local ip=$1; shift; curl -sk --connect-to live.kit.test:443:127.0.0.1:18444 -H "CF-Connecting-IP: $ip" -w '%{http_code}' "$@"; }
+wrong() { as 203.0.113.66 -H "X-Forwarded-For: 198.51.100.$1" -m 5 -o /dev/null -X PUT -u source:wrong --data-binary x https://live.kit.test/stream-ogg; }
+hears() { rm -f "$SP/heard.ogg"; as "$1" -m 3 -o "$SP/heard.ogg" https://live.kit.test/stream-ogg >/dev/null; [ "$(wc -c <"$SP/heard.ogg" 2>/dev/null || echo 0)" -gt 1000 ]; }
+check "a visitor hears the stream from TinyIce itself" hears 203.0.113.66
+tries="$(for i in 1 2 3 4 5; do wrong "$i"; echo; done | xargs)"
+check "five wrong passwords, each claiming another address, are refused ($tries)" [ "$tries" = "401 401 401 401 401" ]
+check "...and ban that visitor (403)" [ "$(as 203.0.113.66 -m 3 -o /dev/null https://live.kit.test/stream-ogg)" = 403 ]
+check "...and nobody else: another visitor through Traefik still hears it" hears 203.0.113.7
+kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null
 stop_src
 check "TinyIce's admin is closed on the public name" [ "$(code "${CF[@]}" https://live.kit.test/admin)" = 403 ]
+check "...and the public name passes TinyIce the visitor's address (real-ip; its config believes Traefik)" eval 'api routers | python3 -c "import json,sys; r={x[\"name\"]: x for x in json.load(sys.stdin)}; sys.exit(r[\"tinyice@file\"][\"middlewares\"] != [\"cloudflare-only@file\", \"real-ip@file\"])" && k exec deploy/tinyice -c tinyice -- cat /data/config.json | python3 -c "import json,sys; sys.exit(not json.load(sys.stdin)[\"trusted_proxies\"])"'
 check "...and answers on tinyice.<LAN_DOMAIN>" [ "$(code --connect-to tinyice.localhost:80:127.0.0.1:9080 http://tinyice.localhost/)" = 200 ]
 
 echo "== live mounts renamed (as in TinyIce's admin)"
@@ -529,13 +575,43 @@ echo "== names"
 check "no puppi3 in the cluster's names" [ -z "$(k get all,configmap,secret,pvc -o name | grep -i puppi3)" ]
 check "no puppi3 in router names" [ -z "$(api routers | grep -io '"name":"[^"]*puppi3[^"]*"')" ]
 
-echo "== BEHIND_CLOUDFLARE=false"
+echo "== BEHIND_CLOUDFLARE=tunnel"
+# The real cloudflared needs Cloudflare. kubectl port-forward stands in: it reaches Traefik from loopback in its pod, as
+# cloudflared does (and works on a pod that isn't ready: here cloudflared, with a made-up token, won't be).
 ghost_pod="$(k get pod -l app=ghost -o name)"
+tunnel_code() {
+    local pod; pod="$(k get pod -l app=traefik -o name | head -1)"
+    # kubectl itself, not k(): a function in the background is a subshell, and killing that leaves kubectl running
+    kubectl -n kittest port-forward "$pod" 18443:8443 >/dev/null 2>&1 & local pf=$!
+    local n=0; until nc -z 127.0.0.1 18443 2>/dev/null || [ $n -ge 20 ]; do sleep 0.5; n=$((n + 1)); done
+    curl -sk --max-time 20 -o /dev/null -w '%{http_code}' --connect-to kit.test:443:127.0.0.1:18443 -H 'CF-Connecting-IP: 203.0.113.9' https://kit.test/
+    kill $pf 2>/dev/null; wait $pf 2>/dev/null
+}
+# a request from another pod, to Traefik's pod address: not loopback
+outside_code() { k exec deploy/ghost -c ghost -- node -e "require('https').get({host: process.argv[1], port: 8443, headers: {host: 'kit.test'}, rejectUnauthorized: false, agent: false, timeout: 20000}, r => { console.log(r.statusCode); r.destroy(); }).on('timeout', function () { this.destroy(); }).on('error', () => console.log(0))" "$(k get pod -l app=traefik -o jsonpath='{.items[0].status.podIP}')"; }
+check "true lets the tunnel in too (a move to one with no gap)" [ "$(tunnel_code)" = 200 ]
+profile BEHIND_CLOUDFLARE tunnel; profile TRUSTED_EXTRA none
+echo "TUNNEL_TOKEN=not-a-real-token" >> "$S/secrets/traefik.env"
+check "a bad token: up.sh stops at once, with cloudflared's reason" \
+    eval '! "$K8S/up.sh" "$S" "$OVERLAY" >"$SP/up.log" 2>&1 && grep -q "Tunnel token is not valid" "$SP/up.log"'
+tunnel_ok() { [ "$(tunnel_code)" = 200 ]; }
+wait_for "tunnel: the site loads through it" 30 tunnel_ok && ok "tunnel: the site loads through it (loopback in Traefik's pod)"
+check "tunnel: a request from outside it gets 403" [ "$(outside_code)" = 403 ]
+if [ "$OVERLAY" != local ]; then
+    check "tunnel: a cloud's Traefik Service is a ClusterIP (no load balancer)" [ "$(k get svc traefik -o jsonpath='{.spec.type}')" = ClusterIP ]
+fi
+sed -i '' '/^TUNNEL_TOKEN=/d' "$S/secrets/traefik.env"
+
+echo "== BEHIND_CLOUDFLARE=false"
 profile BEHIND_CLOUDFLARE false; profile TRUSTED_EXTRA none
 up
 site_open() { [ "$(code https://kit.test/)" = 200 ]; }
 wait_for "the site loads with no Cloudflare headers" 30 site_open && ok "the site loads with no Cloudflare headers"
-check "a change to Traefik's settings leaves Ghost running" [ "$(k get pod -l app=ghost -o name)" = "$ghost_pod" ]
+check "a change to Traefik's settings (true, tunnel, false) leaves Ghost running" [ "$(k get pod -l app=ghost -o name)" = "$ghost_pod" ]
+check "tunnel off: no cloudflared in Traefik's pod" [ "$(k get deploy traefik -o jsonpath='{.spec.template.spec.containers[*].name}')" = traefik ]
+if [ "$OVERLAY" != local ]; then
+    check "tunnel off: a cloud's Traefik Service is a LoadBalancer again" [ "$(k get svc traefik -o jsonpath='{.spec.type}')" = LoadBalancer ]
+fi
 
 if [ "$MIGRATE" = 1 ]; then
     case "$OVERLAY" in k3d-eks) OTHER=k3d-gke ;; *) OTHER=k3d-eks ;; esac

@@ -1,0 +1,3055 @@
+{
+  "id": null,
+  "uid": "puppi3-security",
+  "title": "puppi3 · Security",
+  "description": "Traefik's access log for @SITE_HOST@ and the names under it (www, live...), not the server's other sites: only errors (4xx/5xx) and sign-in attempts are kept, 14 days (visitors' addresses). From Loki (datasource loki-access). Staff sessions and member sign-ins come from Ghost's database (ghost-mysql). Alerts for failed staff sign-ins and magic-link floods go to ntfy (Alerting, folder \"@SITE_NAME@\").",
+  "tags": [
+    "puppi3",
+    "security"
+  ],
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "liveNow": false,
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "version": 1,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "weekStart": "",
+  "links": [
+    {
+      "title": "Overview",
+      "type": "link",
+      "url": "/d/puppi3-overview",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Health",
+      "type": "link",
+      "url": "/d/puppi3-health",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Traffic",
+      "type": "link",
+      "url": "/d/puppi3-traffic",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Growth",
+      "type": "link",
+      "url": "/d/puppi3-growth",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Members & Newsletters",
+      "type": "link",
+      "url": "/d/puppi3-members",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Content & Engagement",
+      "type": "link",
+      "url": "/d/puppi3-content",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Social",
+      "type": "link",
+      "url": "/d/puppi3-social",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Platforms",
+      "type": "link",
+      "url": "/d/puppi3-platforms",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    },
+    {
+      "title": "Security",
+      "type": "link",
+      "url": "/d/puppi3-security",
+      "icon": "dashboard",
+      "tooltip": "",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "router",
+        "label": "Router",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki-access"
+        },
+        "query": {
+          "label": "router",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{site=\"puppi3\"}",
+          "type": 1
+        },
+        "definition": "label_values({site=\"puppi3\"}, router)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "regex": "/^(?:puppi3-(?!staging-handover)|postiz|tinyice(?:-admin)?@|live-status@|docs@|none$)/",
+        "hide": 0
+      },
+      {
+        "name": "hosts",
+        "label": "Hosts",
+        "description": "The names this dashboard covers: the site's own and everything under it (www, live...). The same log has every other name the server answers to",
+        "type": "constant",
+        "query": "(?i)(.+[.])?@SITE_HOST@",
+        "current": {
+          "selected": true,
+          "text": "(?i)(.+[.])?@SITE_HOST@",
+          "value": "(?i)(.+[.])?@SITE_HOST@"
+        },
+        "hide": 2,
+        "skipUrlSync": true
+      },
+      {
+        "name": "address",
+        "label": "Search (any text in the line)",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "from",
+        "label": "From",
+        "description": "Where the request came from: through Cloudflare, or not (the home network, the containers, or someone straight at the server)",
+        "type": "custom",
+        "query": "Everywhere : .*, Internet (through Cloudflare) : .+, Home network or direct : ^$",
+        "current": {
+          "selected": true,
+          "text": "Everywhere",
+          "value": ".*"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "Everywhere",
+            "value": ".*"
+          },
+          {
+            "selected": false,
+            "text": "Internet (through Cloudflare)",
+            "value": ".+"
+          },
+          {
+            "selected": false,
+            "text": "Home network or direct",
+            "value": "^$"
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "cancelled",
+        "label": "Cancelled (499)",
+        "description": "499 = the browser stopped waiting (a tab closed, a Grafana panel refreshed), so nothing was refused",
+        "type": "custom",
+        "query": "Hide : 499, Show : none",
+        "current": {
+          "selected": true,
+          "text": "Hide",
+          "value": "499"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "Hide",
+            "value": "499"
+          },
+          {
+            "selected": false,
+            "text": "Show",
+            "value": "none"
+          }
+        ],
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      },
+      {
+        "name": "filters",
+        "label": "Filters",
+        "type": "adhoc",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki-access"
+        },
+        "filters": [],
+        "baseFilters": [],
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 9000,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**@SITE_HOST@**&nbsp;&nbsp;|&nbsp;&nbsp;[Overview](/d/puppi3-overview?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Health](/d/puppi3-health?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Traffic](/d/puppi3-traffic?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Growth](/d/puppi3-growth?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Members & Newsletters](/d/puppi3-members?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Content & Engagement](/d/puppi3-content?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Social](/d/puppi3-social?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;[Platforms](/d/puppi3-platforms?${__url_time_range})&nbsp;&nbsp;·&nbsp;&nbsp;**▸ Security**&nbsp;&nbsp;|&nbsp;&nbsp;[Site ↗](https://@SITE_HOST@)&nbsp;&nbsp;·&nbsp;&nbsp;[Ghost admin ↗](https://@SITE_HOST@/ghost/)",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        }
+      }
+    },
+    {
+      "id": 1101,
+      "type": "stat",
+      "title": "Failed staff sign-ins",
+      "description": "Ghost admin sign-ins (password, 2FA code) that were refused: wrong password (422), unknown email (404), too many tries (429). A 403 isn't counted: that's Ghost emailing a code to a new device.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"staff\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1102,
+      "type": "stat",
+      "title": "Magic links asked for",
+      "description": "Requests for a sign-in or sign-up email (send-magic-link), whatever the answer.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1103,
+      "type": "stat",
+      "title": "Magic links refused",
+      "description": "Magic-link requests that were turned away: a bad email (400), the bot check (403) or too many from one address (429).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1104,
+      "type": "stat",
+      "title": "Refused requests (4xx)",
+      "description": "4xx answers, by where the request came from. Internet = through Cloudflare: mostly scanners looking for WordPress and .env files (404), bots and sign-ins refused. Home or direct = the home network, the containers, or someone straight at the server. Cancelled requests (499: the browser stopped waiting) aren't counted unless Cancelled above says Show. The lines themselves: Requests, below.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip!=\"\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "Internet",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"4xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_Cf_Connecting_Ip=\"\" [$__range]))",
+          "refId": "B",
+          "legendFormat": "Home or direct",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "vector(0)",
+          "refId": "Z",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Home or direct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "wideLayout": false,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "Time",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "alias": "Internet",
+            "reduce": {
+              "reducer": "sum",
+              "include": [
+                "Value #A",
+                "Value #Z"
+              ]
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "alias": "Home or direct",
+            "reduce": {
+              "reducer": "sum",
+              "include": [
+                "Value #B",
+                "Value #Z"
+              ]
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "Internet",
+                "Home or direct"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 1105,
+      "type": "stat",
+      "title": "Server errors (5xx)",
+      "description": "Requests an app failed to answer (500, 502 while a container restarts, 504). Health has their share of all requests.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", status_class=\"5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1106,
+      "type": "stat",
+      "title": "Addresses",
+      "description": "Different visitor addresses in the log (Cloudflare's visitor address when there is one, else the connecting address; errors and sign-ins only: page views aren't kept).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 2,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "count(sum by (ip) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1115,
+      "type": "timeseries",
+      "title": "Requests kept, by status",
+      "description": "How many lines the log has at each moment, by status: red = an app failed (5xx), orange = refused (4xx), grey = not there (404, mostly scanners), green = a sign-in request that went through. Drag across it to zoom the whole page in.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__interval]))",
+          "refId": "A",
+          "legendFormat": "{{DownstreamStatus}}",
+          "queryType": "range"
+        }
+      ],
+      "interval": "1m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "axisLabel": "",
+            "insertNulls": false,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^5/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "shades",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^4/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "shades",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "404"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^[123]/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "shades",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [],
+      "transformations": [],
+      "maxDataPoints": 120
+    },
+    {
+      "id": 1116,
+      "type": "table",
+      "title": "Status",
+      "description": "401/403 = refused, 404 = not there (scanners), 422 = a form or password refused, 429 = too many tries, 5xx = an app failed. Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(50, sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | DownstreamStatus!=\"\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only these",
+                    "url": "/d/puppi3-security?${__all_variables}&${__url_time_range}&var-filters=DownstreamStatus%7C%3D%7C${__value.raw:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lines"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "DownstreamStatus": "Status",
+              "Value #A": "Lines"
+            },
+            "indexByName": {
+              "DownstreamStatus": 0,
+              "Value #A": 1
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1117,
+      "type": "table",
+      "title": "Site",
+      "description": "The name that was asked for: @SITE_HOST@ or one under it (requests for the server's other names aren't on this page). Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(50, sum by (RequestHost) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestHost!=\"\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Site"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only these",
+                    "url": "/d/puppi3-security?${__all_variables}&${__url_time_range}&var-filters=RequestHost%7C%3D%7C${__value.raw:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lines"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "RequestHost": "Site",
+              "Value #A": "Lines"
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "Value #A": 1
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1118,
+      "type": "table",
+      "title": "Page",
+      "description": "The 50 most asked for. Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(50, sum by (RequestPath) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestPath!=\"\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only these",
+                    "url": "/d/puppi3-security?${__all_variables}&${__url_time_range}&var-filters=RequestPath%7C%3D%7C${__value.raw:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lines"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "RequestPath": "Page",
+              "Value #A": "Lines"
+            },
+            "indexByName": {
+              "RequestPath": 0,
+              "Value #A": 1
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1119,
+      "type": "table",
+      "title": "Browser",
+      "description": "What the visitor says it is (the user agent; anyone can write one). Click one to show only its lines, on the whole page; the × on it in Filters above takes that off.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(50, sum by (request_User_Agent) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | request_User_Agent!=\"\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Browser"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only these",
+                    "url": "/d/puppi3-security?${__all_variables}&${__url_time_range}&var-filters=request_User_Agent%7C%3D%7C${__value.raw:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lines"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "request_User_Agent": "Browser",
+              "Value #A": "Lines"
+            },
+            "indexByName": {
+              "request_User_Agent": 0,
+              "Value #A": 1
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1114,
+      "type": "logs",
+      "title": "Requests",
+      "description": "Every line in the range, newest first: status, method, site and page, address and country, router, browser. Click a line for all its fields; the + beside one shows only the lines with that value, the − hides them (on the whole page: Filters above). Only errors (4xx/5xx) and sign-in attempts are kept, 14 days; page views never are.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 12,
+        "w": 18,
+        "h": 27
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "{site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | line_format \"{{.DownstreamStatus}}  {{.RequestMethod}} {{.RequestHost}}{{.RequestPath}}  ·  {{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }} {{.request_Cf_Ipcountry}}  ·  {{.RouterName}}  ·  {{.request_User_Agent}}\"",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending",
+        "enableInfiniteScrolling": true,
+        "detailsMode": "sidebar",
+        "showControls": true,
+        "showFieldSelector": false,
+        "syntaxHighlighting": true,
+        "fontSize": "small",
+        "showLevel": false,
+        "timestampResolution": "ms"
+      },
+      "links": []
+    },
+    {
+      "id": 1107,
+      "type": "timeseries",
+      "title": "Sign-in attempts in the hour before: worked vs failed",
+      "description": "Every kind of sign-in (Ghost's magic links and staff sign-in, Postiz). Failed = a 4xx or 5xx answer, except the 403 Ghost gives a new device before emailing it a code.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"1xx|2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "refId": "A",
+          "legendFormat": "a",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [1h]))",
+          "refId": "B",
+          "legendFormat": "b",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "vector(0)",
+          "refId": "Z",
+          "legendFormat": "z",
+          "queryType": "range"
+        }
+      ],
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "min": 0,
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "axisLabel": "in the hour before",
+            "insertNulls": false,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Worked"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "Time",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "alias": "Worked",
+            "reduce": {
+              "reducer": "sum",
+              "include": [
+                "a",
+                "z"
+              ]
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "reduceRow",
+            "alias": "Failed",
+            "reduce": {
+              "reducer": "sum",
+              "include": [
+                "b",
+                "z"
+              ]
+            },
+            "replaceFields": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "Worked",
+                "Failed"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 1108,
+      "type": "timeseries",
+      "title": "Sign-in attempts in the hour before, by kind",
+      "description": "Magic link asked for = the sign-in/sign-up form; opened = someone followed the link from the email (whether it was still good isn't in the log: the token is left out).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (signin) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "refId": "A",
+          "legendFormat": "{{signin}}",
+          "queryType": "range"
+        }
+      ],
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "min": 0,
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "axisLabel": "in the hour before",
+            "insertNulls": false,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "magic_link_request"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Magic link asked for"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "magic_link_used"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Magic link opened"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "staff"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Staff (Ghost admin)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "postiz"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Postiz"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "grafana"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grafana"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1109,
+      "type": "timeseries",
+      "title": "Errors in the hour before, by router",
+      "description": "4xx and 5xx per Traefik router (the ten busiest). \"none\" = no route matched: a scanner trying a name under @SITE_HOST@ or a path nothing serves.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(10, sum by (router) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h])))",
+          "refId": "A",
+          "legendFormat": "{{router}}",
+          "queryType": "range"
+        }
+      ],
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "min": 0,
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "axisLabel": "in the hour before",
+            "insertNulls": false,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1110,
+      "type": "timeseries",
+      "title": "Errors in the hour before, by status",
+      "description": "401/403 = refused, 404 = not there (scanners), 422 = a form or password refused, 429 = too many tries, 5xx = an app failed.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 47,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (DownstreamStatus) (count_over_time({site=\"puppi3\", router=~\"$router\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [1h]))",
+          "refId": "A",
+          "legendFormat": "{{DownstreamStatus}}",
+          "queryType": "range"
+        }
+      ],
+      "interval": "5m",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short",
+          "min": 0,
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "spanNulls": false,
+            "axisLabel": "in the hour before",
+            "insertNulls": false,
+            "lineWidth": 2,
+            "showPoints": "auto",
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "links": [],
+      "transformations": []
+    },
+    {
+      "id": 1111,
+      "type": "table",
+      "title": "Top addresses",
+      "description": "The addresses with the most lines in the range (errors and sign-ins), with what they tried. Address = Cloudflare's visitor address (CF-Connecting-IP) when the request came through Cloudflare, else the address it connected from. Believe CF-Connecting-IP only while Traefik sees Cloudflare's own addresses: a request made straight to the server can write one. Signed in = sign-ins that worked on Ghost admin and Postiz (members' magic links aren't counted: the log can't tell). Click a row to open the log with only that address's lines (its country: that country's); Back returns here.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 14,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "refId": "B",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=\"magic_link_request\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "refId": "C",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (ip, request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" [$__range]))",
+          "refId": "D",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Everything from this address",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&${filters:queryparam}&var-address=${__data.fields[\"Address\"]:percentencode}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "0"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "– (not through Cloudflare)"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything from this country",
+                    "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&${address:queryparam}&${filters:queryparam}&var-filters=request_Cf_Ipcountry%7C%3D%7C${__data.fields[\"Country\"]:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed sign-ins"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signed in"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "Address",
+              "request_Cf_Ipcountry": "Country",
+              "Value #A": "Lines",
+              "Value #B": "Failed sign-ins",
+              "Value #C": "Magic links asked for",
+              "Value #D": "Signed in"
+            },
+            "indexByName": {
+              "ip": 0,
+              "request_Cf_Ipcountry": 1,
+              "Value #A": 2,
+              "Value #D": 3,
+              "Value #B": 4,
+              "Value #C": 5
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1112,
+      "type": "table",
+      "title": "Top countries",
+      "description": "Cloudflare's country for each line's address (CF-IPCountry; XX = unknown, T1 = Tor). Requests that didn't come through Cloudflare (the home network) have none. Click a row to open the log with only that country's lines; Back returns here. The row with no country can't be clicked: From, at the top, has Home network or direct for it.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 55,
+        "w": 10,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" [$__range])))",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin!=\"none\", status_class=~\"4xx|5xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | signin != \"staff\" or DownstreamStatus != \"403\" [$__range]))",
+          "refId": "B",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "sum by (request_Cf_Ipcountry) (count_over_time({site=\"puppi3\", router=~\"$router\", signin=~\"staff|postiz|grafana\", status_class=~\"2xx|3xx\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | RequestMethod!=\"DELETE\" | RequestPath=~\"(?i)(/ghost/api/admin/session(/verify)?|/api/auth/login|/login)/?\" [$__range]))",
+          "refId": "D",
+          "legendFormat": "",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Everything from this country",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&${address:queryparam}&${filters:queryparam}&var-filters=request_Cf_Ipcountry%7C%3D%7C${__data.fields[\"Country\"]:percentencode}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "0"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "– (not through Cloudflare)"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything from this country",
+                    "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&${address:queryparam}&${filters:queryparam}&var-filters=request_Cf_Ipcountry%7C%3D%7C${__data.fields[\"Country\"]:percentencode}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed sign-ins"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signed in"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Lines",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "request_Cf_Ipcountry": "Country",
+              "Value #A": "Lines",
+              "Value #B": "Failed sign-ins",
+              "Value #D": "Signed in"
+            },
+            "indexByName": {
+              "request_Cf_Ipcountry": 0,
+              "Value #A": 1,
+              "Value #D": 2,
+              "Value #B": 3
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1113,
+      "type": "table",
+      "title": "Latest sign-ins",
+      "description": "Every sign-in attempt, newest first, whether it worked or not: Ghost admin, Postiz and members' magic links. Signed in from an address or country you don't know = change that password. Code emailed = Ghost asking a new device for the code it sent (the password was right). Link opened = a member followed the link in their email; whether it was still good isn't in the log, and neither is who signed in. Several Failed from one address in a few minutes = someone guessing passwords: the \"failed staff sign-ins\" alert fires on it. Click a row to open that request in the log, or everything from its address; Back returns here.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-access"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-access"
+          },
+          "editorMode": "code",
+          "expr": "{site=\"puppi3\", router=~\"$router\", signin!=\"none\"} |= \"$address\" | json | RequestHost=~\"$hosts\" | DownstreamStatus!~\"$cancelled\" | request_Cf_Connecting_Ip=~\"$from\" | label_format ip=\"{{ or .request_Cf_Connecting_Ip .request_X_Real_Ip }}\" | label_format result=\"{{ if eq .RequestMethod \\\"DELETE\\\" }}Signed out{{ else if and (eq .signin \\\"staff\\\") (eq .DownstreamStatus \\\"403\\\") }}Code emailed{{ else if or (hasPrefix \\\"4\\\" .DownstreamStatus) (hasPrefix \\\"5\\\" .DownstreamStatus) }}Failed{{ else if eq .signin \\\"magic_link_request\\\" }}Link emailed{{ else if eq .signin \\\"magic_link_used\\\" }}Link opened{{ else if or (hasPrefix \\\"/ghost/api/admin/session\\\" (ToLower .RequestPath)) (hasPrefix \\\"/api/auth/login\\\" (ToLower .RequestPath)) (hasPrefix \\\"/login\\\" (ToLower .RequestPath)) }}Signed in{{ else }}Done{{ end }}\"",
+          "refId": "A",
+          "legendFormat": "",
+          "queryType": "range",
+          "maxLines": 200
+        }
+      ],
+      "maxDataPoints": 200,
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "This request",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&var-address=${__data.fields[\"Address\"]:percentencode}&var-filters=time%7C%3D%7C${__data.fields[\"Logged\"]:percentencode}",
+              "targetBlank": false
+            },
+            {
+              "title": "Everything from this address",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&${router:queryparam}&${from:queryparam}&${cancelled:queryparam}&${__url_time_range}&${filters:queryparam}&var-address=${__data.fields[\"Address\"]:percentencode}",
+              "targetBlank": false
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Logged"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Result"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Signed in": {
+                        "index": 0,
+                        "text": "Signed in",
+                        "color": "green"
+                      },
+                      "Failed": {
+                        "index": 1,
+                        "text": "Failed",
+                        "color": "red"
+                      },
+                      "Code emailed": {
+                        "index": 2,
+                        "text": "Code emailed",
+                        "color": "orange"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Where"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "staff": {
+                        "index": 0,
+                        "text": "Ghost admin"
+                      },
+                      "postiz": {
+                        "index": 1,
+                        "text": "Postiz"
+                      },
+                      "grafana": {
+                        "index": 2,
+                        "text": "Grafana"
+                      },
+                      "magic_link_request": {
+                        "index": 3,
+                        "text": "Member"
+                      },
+                      "magic_link_used": {
+                        "index": 4,
+                        "text": "Member"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "noValue",
+                "value": "–"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Path"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": false,
+            "keepTime": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "result",
+                "signin",
+                "ip",
+                "request_Cf_Ipcountry",
+                "DownstreamStatus",
+                "RequestMethod",
+                "RequestPath",
+                "request_User_Agent",
+                "time"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "Time": "Time",
+              "result": "Result",
+              "signin": "Where",
+              "ip": "Address",
+              "request_Cf_Ipcountry": "Country",
+              "DownstreamStatus": "Status",
+              "RequestMethod": "Method",
+              "RequestPath": "Path",
+              "request_User_Agent": "Browser (user agent)",
+              "time": "Logged"
+            },
+            "indexByName": {
+              "Time": 0,
+              "result": 1,
+              "signin": 2,
+              "ip": 3,
+              "request_Cf_Ipcountry": 4,
+              "DownstreamStatus": 5,
+              "RequestMethod": 6,
+              "RequestPath": 7,
+              "request_User_Agent": 8,
+              "time": 9
+            }
+          }
+        }
+      ],
+      "links": []
+    },
+    {
+      "id": 1120,
+      "type": "table",
+      "title": "Staff sessions",
+      "description": "Who is signed in to Ghost admin right now, one row per browser, whatever the time range: the email, the address and browser they signed in with, and when. An address or browser you don't know = change that person's password in Ghost: it signs them out everywhere but the browser it's changed in, which then shows here without an address. A session lasts until they sign out or the password changes; the browser itself forgets it after 6 months, but its row stays. Sign-ins still waiting for the emailed code aren't here (Latest sign-ins has them: Code emailed). Click a row for everything from its address in the log, which goes back 14 days.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 14,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT signed_in AS `Signed in`, email AS Email, ip AS Address, browser AS `Browser (user agent)`\nFROM grafana_views.staff_sessions\nORDER BY signed_in DESC\nLIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Everything from this address",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=now-14d&to=now&var-address=${__data.fields[\"Address\"]:percentencode}",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Signed in"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Email"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Signed in",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
+      "links": []
+    },
+    {
+      "id": 1121,
+      "type": "table",
+      "title": "Latest member sign-ins",
+      "description": "Members who signed in (or up) in the time range, newest first, by the link or the code in their email. First seen in = the country and region Ghost saved when it first saw them, not where they are now. Ghost keeps no address with a member's sign-in and no list of who is signed in, so clicking a row opens the log at that moment instead: the links opened from 5 seconds before to 10 after. It's a match by time only, so two members in the same few seconds both show. The log goes back 14 days.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 77,
+        "w": 10,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT e.created_at AS Time, m.email AS Email,\n  NULLIF(CONCAT_WS(', ', JSON_VALUE(m.geolocation, '$.region'), JSON_VALUE(m.geolocation, '$.country')), '') AS `First seen in`,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', e.created_at) - 5) * 1000 AS log_from,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', e.created_at) + 10) * 1000 AS log_to\nFROM members_login_events e\nJOIN members m ON m.id = e.member_id\nWHERE $__timeFilter(e.created_at)\nORDER BY e.created_at DESC\nLIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "The log at that moment",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=${__data.fields[\"log_from\"]:raw}&to=${__data.fields[\"log_to\"]:raw}&var-filters=signin%7C%3D%7Cmagic_link_used",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_from"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_to"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
+      "links": []
+    },
+    {
+      "id": 1122,
+      "type": "table",
+      "title": "Who asked for magic links",
+      "description": "The sign-up and sign-in links Ghost made in the time range, newest first, with the email each was for. Ghost deletes them after about a day, so a longer range shows no more. Address = only with a sign-up: Ghost saves none with a sign-in. Used = when the link was first opened or the emailed code typed in (some mail providers open links by themselves to check them). Not here, because Ghost makes no link: a sign-in with an email that isn't a member's (the page still says to check their email), a blocked email domain, and requests the bot check refused (Magic links refused counts those). A link here means Ghost made it, not that the email arrived: if sending failed, the request is a 500 in the log. Click a row for the log at that moment, from 10 seconds before to 30 after: a match by time only.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "ghost-mysql"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 87,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "ghost-mysql"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT asked_at AS Time, email AS Email,\n  IF(type = 'signin', 'Sign-in', 'Sign-up') AS `For`,\n  ip AS Address,\n  CASE used_by WHEN 'code' THEN 'Code typed in' WHEN 'link' THEN 'Link opened' ELSE 'Not used' END AS Used,\n  used_at AS `First used`,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', asked_at) - 10) * 1000 AS log_from,\n  (TIMESTAMPDIFF(SECOND, '1970-01-01', asked_at) + 30) * 1000 AS log_to\nFROM grafana_views.magic_links\nWHERE $__timeFilter(asked_at)\nORDER BY asked_at DESC\nLIMIT 500",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "The log at that moment",
+              "url": "/d/puppi3-security?viewPanel=panel-1114&from=${__data.fields[\"log_from\"]:raw}&to=${__data.fields[\"log_to\"]:raw}&var-filters=signin%7C%3D%7Cmagic_link_request",
+              "targetBlank": false
+            }
+          ],
+          "noValue": "–"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Email"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "For"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 280
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Used"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_from"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "log_to"
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom.viz",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First used"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [],
+      "links": []
+    }
+  ]
+}

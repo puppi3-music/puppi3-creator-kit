@@ -187,9 +187,11 @@ groups:
 
       # Ghost's tracker posts each page view to /.ghost/analytics (puppi3.yml -> page-hits route -> page-hit-country ->
       # traffic-analytics). With a few dozen visitors a day, hours without one are normal, so a quiet spell alone
-      # isn't a fault: it fires when (1) the route answered 3+ errors and no success in 12 h (visitors are trying,
-      # their hits fail), or (2) no hit got through in 3 days although Ghost answered over 300 requests then (Ghost's
-      # 200s include images, CSS and bots, so the guard only says it was up; catches the route missing altogether).
+      # isn't a fault: it fires when (1) the route answered 3+ errors to POSTs and no success in 12 h (visitors are
+      # trying, their hits fail; the tracker only POSTs, so scanners' GETs, which traffic-analytics answers 404, don't
+      # count: on 2026-12-21 four of them in a quiet day set it off with nothing broken), or (2) no hit got through in
+      # 3 days although Ghost answered over 300 requests then (Ghost's 200s include images, CSS and bots, so the guard
+      # only says it was up; catches the route missing altogether).
       # Either way 1 when broken, 0 when fine.
       - uid: puppi3-page-hits-stopped
         title: Visitors aren't being counted
@@ -203,7 +205,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                (((sum(increase(traefik_router_requests_total{router="puppi3-page-hits@file",code!~"2.."}[12h])) >= 3)
+                (((sum(increase(traefik_router_requests_total{router="puppi3-page-hits@file",method="POST",code!~"2.."}[12h])) >= 3)
                 unless on() (sum(increase(traefik_router_requests_total{router="puppi3-page-hits@file",code=~"2.."}[12h])) >= 1)) * 0 + 1)
                 or on() ((((sum(increase(traefik_router_requests_total{router="puppi3-page-hits@file",code=~"2.."}[3d])) or vector(0)) < 1)
                 and on() (sum(increase(traefik_router_requests_total{router="puppi3-ghost@file",code="200"}[3d])) > 300)) * 0 + 1)
@@ -216,7 +218,7 @@ groups:
         execErrState: Error
         labels: { project: puppi3 }
         annotations:
-          summary: "Page hits are failing (errors and no success in 12 hours), or none got through in 3 days although Ghost was answering: check the puppi3-page-hits route, the page-hit-country and real-ip plugins, and traffic-analytics."
+          summary: "Page hits are failing (the tracker's POSTs got errors and no success in 12 hours), or none got through in 3 days although Ghost was answering: check the puppi3-page-hits route, the page-hit-country and real-ip plugins, and traffic-analytics."
           __dashboardUid__: puppi3-traffic
           __panelId__: "306"
         notification_settings: { receiver: puppi3 ntfy }
@@ -711,4 +713,97 @@ groups:
           summary: "The bridge's search.json hasn't been updated for over 3 hours."
           __dashboardUid__: puppi3-traffic
           __panelId__: "321"
+        notification_settings: { receiver: puppi3 ntfy }
+
+  # ---------- security (Traefik's access log in Loki: errors and sign-in attempts) ----------
+  - orgId: 1
+    name: puppi3 security
+    folder: @SITE_NAME@
+    interval: 1m
+    rules:
+      - uid: puppi3-signin-staff-failed
+        title: Failed staff sign-ins on @SITE_HOST@
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: loki-access
+            # refused Ghost admin sign-ins in 15 minutes on the site's own names (the log has the server's others
+            # too); a 403 is Ghost emailing a new device its code, not a failure
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({site="puppi3", signin="staff", status_class=~"4xx|5xx"}
+                | json status="DownstreamStatus", host="RequestHost" | host=~"(?i)(.+[.])?@SITE_HOST@" | status != "403" [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [5] } }] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: puppi3 }
+        annotations:
+          summary: "More than 5 Ghost admin sign-ins were refused in 15 minutes: someone may be guessing a password. The Security dashboard lists them with their address."
+          __dashboardUid__: puppi3-security
+          __panelId__: "1113"
+        notification_settings: { receiver: puppi3 ntfy }
+
+      - uid: puppi3-magic-link-flood
+        title: Many magic links asked for from one address
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: loki-access
+            # the most send-magic-link requests from one visitor in an hour, on the site's own names (whatever Ghost
+            # answered: its own limit turns the rest away with 429, but each one it let through sent an email). The
+            # visitor = Cloudflare's address when there is one, else the connecting address (as the Security
+            # dashboard's)
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                max(sum by (ip) (count_over_time({site="puppi3", signin="magic_link_request"}
+                | json xip="[\"request_X-Real-Ip\"]", cfip="[\"request_Cf-Connecting-Ip\"]", host="RequestHost"
+                | host=~"(?i)(.+[.])?@SITE_HOST@"
+                | label_format ip="{{ or .cfip .xip }}" [1h])))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [10] } }] }
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { project: puppi3 }
+        annotations:
+          summary: "One address asked for more than 10 sign-in emails in an hour: a bot using the sign-up form to send emails. Top addresses on the Security dashboard shows which."
+          __dashboardUid__: puppi3-security
+          __panelId__: "1111"
+        notification_settings: { receiver: puppi3 ntfy }
+
+      - uid: puppi3-access-log-quiet
+        title: The access log has gone quiet
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange: { from: 21600, to: 0 }
+            datasourceUid: loki-access
+            # a public site gets scanners' 404s every hour: none in 6 hours = the log's chain stopped somewhere
+            # (Traefik's access log, its access-log sidecar, Alloy or Loki), not a quiet spell. Every name's lines
+            # count here, not only the site's: it's the chain that's watched
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({site="puppi3"}[6h]))'
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: threshold, expression: A, conditions: [{ evaluator: { type: lt, params: [1] } }] }
+        for: 30m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { project: puppi3 }
+        annotations:
+          summary: "No line has reached the access log in Loki for 6 hours: check the traefik stack's access-log container, then the monitoring stack's alloy and loki."
+          __dashboardUid__: puppi3-security
+          __panelId__: "1114"
         notification_settings: { receiver: puppi3 ntfy }

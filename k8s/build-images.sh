@@ -64,7 +64,7 @@ build tb-setup "$ctx" "$ctx/dockerfile" \
     "$tbv-$(hash stacks/ghost/tinybird/dockerfile stacks/ghost/tinybird/setup.sh)"
 
 # The live module's relays: Icecast 2 from Alpine (k8s/images/icecast-relay/)
-av=3.22.6
+av=3.22.8
 build icecast-relay "$K8S/images/icecast-relay" "$K8S/images/icecast-relay/Dockerfile" \
     "2.4.4-alpine$av-$(hash k8s/images/icecast-relay)" "ALPINE_VERSION=$av"
 

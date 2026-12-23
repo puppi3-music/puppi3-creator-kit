@@ -27,7 +27,7 @@ spec:
         fsGroup: 472
       containers:
         - name: grafana
-          image: grafana/grafana:13.2.3
+          image: grafana/grafana:13.2.9
           env:
             - {name: GF_INSTALL_PLUGINS, value: yesoreyeram-infinity-datasource}
             - name: GF_SERVER_ROOT_URL

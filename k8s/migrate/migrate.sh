@@ -232,7 +232,7 @@ cs = [{"name": "mysql", "image": "mysql:8.0.46", "command": sleep,
 if social:
     pz = ref(wl, "secretKeyRef", "POSTIZ_DB_PASSWORD")
     if not pz: sys.exit("no workload names Postiz's database password (social module up?)")
-    cs.append({"name": "postgres", "image": "postgres:17.11-alpine", "command": sleep,
+    cs.append({"name": "postgres", "image": "postgres:17.12-alpine", "command": sleep,
                "envFrom": [{"secretRef": {"name": pz}}]})
 pod = {"apiVersion": "v1", "kind": "Pod",
        "metadata": {"name": "migrate", "labels": {"app.kubernetes.io/name": "creator-kit-migrate"}},

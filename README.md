@@ -47,7 +47,7 @@ The site is always there. Each other part is a module you switch on in your site
 Phone notifications go through ntfy: [ntfy.sh](https://ntfy.sh) on a private topic that setup makes up, or your own
 ntfy server. Install the ntfy app and subscribe to that topic.
 
-Every image runs at an exact version (Ghost 6.69.0, MySQL 8.0.46, ...), so nothing changes under you until you update
+Every image runs at an exact version (Ghost 6.84.2, MySQL 8.0.46, ...), so nothing changes under you until you update
 the kit. The kit's own images and its theme come ready-made with each release, for Intel/AMD and ARM: there's nothing
 to build.
 

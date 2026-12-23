@@ -131,7 +131,7 @@ sedi "s|^GHOST_ADMIN_API_KEY=.*|GHOST_ADMIN_API_KEY=$key|" "$S/secrets/postiz.en
 pz="$(docker ps -q --filter label=com.docker.compose.project=demo --filter label=com.docker.compose.service=postiz)"
 net="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' "$pz" | grep '_postiz$')"
 docker stop "$pz" >/dev/null
-docker run -d --name demo-postiz-standin --network "$net" --network-alias postiz node:24.22.0-alpine node -e '
+docker run -d --name demo-postiz-standin --network "$net" --network-alias postiz node:24.24.0-alpine node -e '
 const ch = [["bluesky", "Night Owl Radio", "demo.test"], ["threads", "Night Owl Radio", "nightowl.demo"],
     ["instagram-standalone", "Night Owl Radio", "nightowl.demo"], ["tiktok", "Night Owl Radio", "nightowl.demo"]]
     .map(([identifier, name, profile], i) => ({ id: `demo${i}`, identifier, name, profile, picture: "", disabled: false }));

@@ -5,7 +5,7 @@ The monitoring module, kit-only (not in `stacks/`: a server may run its own Prom
 `kit.sh` writes Prometheus's config and renders those for the site (`kit/CLAUDE.md`, kit.sh). The rest of the kit:
 `kit/CLAUDE.md`.
 
-- `compose.yaml`: Prometheus, Grafana 13.2.3 (Infinity plugin; the site's folder = `SITE_NAME`; routed at
+- `compose.yaml`: Prometheus, Grafana 13.2.9 (Infinity plugin; the site's folder = `SITE_NAME`; routed at
   `GRAFANA_HOST`, Cloudflare-only then real-ip (its sign-in limits count by address), and `grafana.<LAN_DOMAIN>`,
   lan-only), cAdvisor, node-exporter (Health's disk: `/`, `DISK_MOUNT` for another), blackbox (the public checks), and
   two one-shot jobs (`grants.sh`) that make `grafana_ro` at every start: Ghost's MySQL with

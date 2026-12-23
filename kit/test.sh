@@ -8,7 +8,8 @@
 # python3, and kit/theme-test's npm install and Playwright's Chromium (kit/local-site.sh checks them all).
 # Checks:
 #   - Cloudflare-only: a visitor from outside Cloudflare's ranges gets 403; from a trusted address the site loads
-#     through Traefik (https on Traefik's own certificate: TLS_RESOLVER=self); with BEHIND_CLOUDFLARE=false, from anywhere
+#     through Traefik (https on Traefik's own certificate: TLS_RESOLVER=self); through a tunnel (BEHIND_CLOUDFLARE=
+#     tunnel) only from loopback, cloudflared's, with CF-Connecting-IP believed; with BEHIND_CLOUDFLARE=false, from anywhere
 #   - Ghost with the kit's theme (uploaded through the Admin API): a page hit reaches Tinybird, with its country
 #     filled in by page-hit-country (the browser says UTC, Cloudflare's header says CA); Tinybird started trimmed
 #     (no MCP or Kafka server, no CSV worker)
@@ -69,6 +70,7 @@ echo "LIVE_PORT=$LP" >> "$S/site.env"
 sedi 's/^GHOST_BRIDGE_DRY_RUN=.*/GHOST_BRIDGE_DRY_RUN=true/' "$S/secrets/postiz.env"
 echo "     starting it: kit/kit.sh kit/sites/kit-test up -d"
 T0=$SECONDS; kit up -d 2>&1 | progress "$SP/up.log" || { tail -20 "$SP/up.log"; die "kit.sh up failed"; }
+check "kit.sh warns while anyone can make a Postiz account" grep -q "anyone can make an account on this site's Postiz" "$SP/up.log"
 ghost_up() { docker exec traefik wget -qO /dev/null --header 'X-Forwarded-Proto: https' http://kittest-ghost:2368/ghost/api/admin/site/ 2>/dev/null; }
 wait_for "Ghost answers Traefik" 90 ghost_up
 
@@ -223,7 +225,13 @@ sql() { q "{\"refId\":\"A\",\"datasource\":{\"uid\":\"$1\"},\"format\":\"table\"
 posts_n() { v="$(sql ghost-mysql 'SELECT COUNT(*) AS n FROM posts')"; [ "${v%%.*}" -ge 2 ] 2>/dev/null; }
 wait_for "Ghost's MySQL through grafana_ro (the posts)" 60 posts_n && ok "Ghost's MySQL answers through grafana_ro"
 pz_ok() { has_val "$(sql postiz-pg 'SELECT COUNT(*) AS n FROM \"Integration\"')"; }
-wait_for "Postiz's Postgres through grafana_ro" 60 pz_ok && ok "Postiz's Postgres answers through grafana_ro"
+# (if it gives up: whether the grants are still waiting for Postiz's tables, and what Postiz and Grafana say)
+if wait_for "Postiz's Postgres through grafana_ro" 60 pz_ok; then ok "Postiz's Postgres answers through grafana_ro"
+else
+    echo "  the query: $(sql postiz-pg 'SELECT COUNT(*) AS n FROM \"Integration\"')"
+    kit ps -a --format '  {{.Service}}: {{.Status}}' grafana-ro-postiz postiz postiz-postgres 2>&1
+    for c in grafana-ro-postiz postiz; do kit logs --no-log-prefix --tail 15 $c 2>&1 | sed "s/^/  $c: /"; done
+fi
 inf() { q "{\"refId\":\"A\",\"datasource\":{\"uid\":\"$1\"},\"type\":\"json\",\"source\":\"url\",\"format\":\"table\",\"parser\":\"backend\",\"url\":\"$2\",\"url_options\":{\"method\":\"GET\",\"data\":\"\"},\"root_selector\":\"$3\"}" | first; }
 uuid="$(sed -n 's/^GHOST_SITE_UUID=//p' "$S/data/monitoring/ghost.env" 2>/dev/null)"
 check "kit.sh gave the dashboards this Ghost's site_uuid" bash -c "[ -n '$uuid' ] && grep -q '$uuid' '$R_DIR/dashboards/3-traffic.json'"
@@ -290,16 +298,46 @@ check "a site from before 1.2.0: Ghost's data stays in data/puppi3/, its secrets
     bash -c "grep -q '$O/data/puppi3/ghost/content' '$SP/old-config.txt' && ! grep -q '$O/data/ghost/' '$SP/old-config.txt' &&
         grep -q 'database__connection__password: $pw' '$SP/old-config.txt'"
 
+# ---- A Cloudflare Tunnel. The real cloudflared needs Cloudflare, so a request from inside Traefik's container stands
+# in for it: cloudflared runs in Traefik's network namespace and asks https://localhost:443 with the visitor's Host and
+# Cloudflare's headers, so its requests come from loopback.
+echo "== BEHIND_CLOUDFLARE=tunnel"
+# (curl in a container on Traefik's network, as cloudflared is: busybox wget in Traefik's image can't finish a TLS
+# handshake with it)
+tunnel_code() { docker run --rm --network container:traefik curlimages/curl:8.24.0 -sk -o /dev/null -w '%{http_code}' \
+    -H "Host: kit.test" -H "CF-Connecting-IP: 203.0.113.9" -H "X-Forwarded-For: 198.51.100.1" "https://localhost$1"; }
+check "true lets the tunnel in too (a move to one with no gap)" [ "$(tunnel_code /)" = 200 ]
+profile BEHIND_CLOUDFLARE tunnel; profile TRUSTED_EXTRA none
+check "kit.sh up refuses tunnel without TUNNEL_TOKEN" bash -c "! '$KIT/kit.sh' '$S' up -d traefik >/dev/null 2>&1"
+echo "TUNNEL_TOKEN=not-a-real-token" >> "$S/secrets/traefik.env"
+kit up -d traefik cloudflared >/dev/null 2>&1
+cf_ranges() { curl -s --resolve traefik.localhost:80:127.0.0.1 http://traefik.localhost/api/http/middlewares/cloudflare-only@file; }
+no_ranges() { cf_ranges | grep -q '127.0.0.1/32' && ! cf_ranges | grep -q '173.245.48.0/20'; }
+wait_for "tunnel: cloudflare-only lets in loopback only" 30 no_ranges && ok "tunnel: cloudflare-only lets in loopback only"
+check "tunnel: cloudflared is started (the tunnel profile)" [ -n "$(docker ps -aq --filter name='^kittest-cloudflared-1$')" ]
+check "tunnel: the site loads through it" [ "$(tunnel_code /)" = 200 ]
+check "tunnel: a visitor from outside it gets 403" [ "$(code "${CF[@]}" https://kit.test/)" = 403 ]
+# real-ip believes the tunnel's CF-Connecting-IP over a visitor's own X-Forwarded-For (Ghost's 404 is in the access
+# log, raw for up to a minute, then in its kept file)
+tunnel_code /no-such-page-tunnel/ >/dev/null
+# (each read may fail, the kept file not there yet: pipefail would fail the whole check)
+seen_ip() { { docker exec traefik cat /raw/access.log || true; docker exec kittest-access-log-1 sh -c 'cat /logs/*.log' || true; } 2>/dev/null |
+    grep '/no-such-page-tunnel/' | grep -q '"request_X-Real-Ip":"203.0.113.9"'; }
+wait_for "tunnel: the visitor's address is CF-Connecting-IP's" 10 seen_ip && ok "tunnel: the visitor's address is CF-Connecting-IP's"
+
 # ---- Open to all
 echo "== BEHIND_CLOUDFLARE=false"
 profile BEHIND_CLOUDFLARE false; profile TRUSTED_EXTRA none
 kit up -d traefik >/dev/null 2>&1
 site_any() { [ "$(code https://kit.test/)" = 200 ]; }
 wait_for "the site loads with no Cloudflare headers" 30 site_any && ok "the site loads with no Cloudflare headers"
+check "tunnel off: cloudflared is gone" [ -z "$(docker ps -aq --filter name='^kittest-cloudflared-1$')" ]
 
 echo "== a module switched off"
 profile MODULES analytics,social,monitoring
+sedi 's/^POSTIZ_DISABLE_REGISTRATION=.*/POSTIZ_DISABLE_REGISTRATION=true/' "$S/secrets/postiz.env"
 T0=$SECONDS; kit up -d 2>&1 | progress "$SP/off-up.log" || { tail -20 "$SP/off-up.log"; fail "kit.sh up with live off"; }
+check "sign-ups closed: kit.sh's warning is gone" eval '! grep -q "anyone can make an account" "$SP/off-up.log"'
 check "live off: TinyIce's container is gone" [ -z "$(docker ps -aq --filter name='^tinyice$')" ]
 prom_jobs() { docker exec kittest-prometheus wget -qO- 'http://localhost:9090/api/v1/targets' 2>/dev/null; }
 no_tinyice_job() { prom_jobs | grep -q '"job":"prometheus"' && ! prom_jobs | grep -q '"job":"tinyice"'; }
@@ -307,6 +345,12 @@ wait_for "live off: Prometheus drops TinyIce's job" 15 no_tinyice_job && ok "liv
 no_live_rule() { g /api/v1/provisioning/alert-rules | python3 -c "
 import json,sys; sys.exit(0 if not any(x['uid'] == 'kittest-live-down' for x in json.load(sys.stdin)) else 1)" 2>/dev/null; }
 wait_for "live off: Grafana drops its alert rule" 30 no_live_rule && ok "live off: Grafana drops its alert rule"
+
+# the access-log service's own file (the tunnel's 404 above, sifted once a minute; the front page's 200s aren't kept)
+kept_log() { docker exec kittest-access-log-1 sh -c 'cat /logs/access-*.log' 2>/dev/null; }
+kept_404() { kept_log | grep '"RequestPath":"/no-such-page-tunnel/"' >/dev/null; }
+wait_for "the access log keeps an error (data/traefik/logs/)" 40 kept_404 && ok "the access log keeps an error (data/traefik/logs/)"
+check "the access log leaves out a page that loaded" bash -c "! docker exec kittest-access-log-1 sh -c 'cat /logs/access-*.log' | grep '\"RequestPath\":\"/\"' | grep -q '\"DownstreamStatus\":200'"
 
 echo
 [ "$fails" = 0 ] && echo "all passed" || echo "$fails failed"

@@ -23,7 +23,7 @@ The tests are beside the folder, in `stacks/postiz/ghost-bridge-test/` (`stacks/
 | Weekly summary on the phone (`WEEKLY_SUMMARY_AT`, `weekDoc`, data/weekly.json) | `share/weekly.mjs` |
 | Preview page HTML/CSS/JS (draws only; reads and writes nothing), the corner popover (`ACTIVITY_JS`) | `pages/preview-render.mjs` |
 | What the bridge is busy with now and its history (`busy`, `activityNow`, `keepActivity`: shares, videos read / made to fit, previews drawn, saves; data/activity.json) for the popover | `activity.mjs` |
-| Dry-run previews, "All N photos" pages (photos.json), draft Social preview + its saves, `staffSignedIn`, the Social queue page + Share again now | `pages/preview-routes.mjs` |
+| Dry-run previews, "All N photos" pages (photos.json), draft Social preview + its saves, `staffSignedIn` (and a script's saves: `tokenAccepted`), the Social queue page + Share again now | `pages/preview-routes.mjs` |
 | Starting collectors (`collector()`), `/account.json`, `/metrics` text, `*_STATS_MINUTES` | `stats/stats.mjs` |
 | stats.db history (`trackPosts`, `trackEarly`, `readHistory`), a count back at 0 kept at its last (`keepLastOverZero`), `NETWORKS`, `POST_KIND`, take-offs (`surgingRefs`) | `stats/history.mjs` |
 | Shared stats helpers: dates, JSON files, `archive()`, IG/Threads insights (`askLearned`), `withHistory`, `siteLinks`, Tinybird (`tbPipe`) | `stats/history.mjs` |
@@ -131,7 +131,7 @@ Renders preview pages (each channel's mock-up, and a published post's Share agai
 
 ### `pages/preview-routes.mjs`
 Dry-run previews written to `data/previews/` and served; photo pages (photos.json, `PHOTO_PAGE_DAYS`); the draft
-Social preview (`staffSignedIn` via Ghost's session cookie, cached per a hash of the post Ghost sends) and its saves (custom text,
+Social preview (`staffSignedIn` via Ghost's session cookie, cached per a hash of the post Ghost sends) and its saves (a script's may bring an Admin API token instead: `tokenAccepted`; custom text,
 featured link, frames, the Reel's and the TikTok's covers (each its own: picked, or uploaded to Ghost's images and kept to pick again), the Story's sticker, time and caption, the Reel/TikTok on-screen hook, the extra notifications).
 - Exports: `writePreview`, `servePreview`, `serveFile`, `PREVIEW_SETTINGS`, `draftPage`, `photoPage`, `servePhotos`, `serveDraftPreview`, `cleanDraftMedia`, `sendJson`, `zonedTime`
 - Imports: config, activity, services, pages/preview, share/content, share/share (`handlePost`, run fully dry; `moveStory`), stats/ads (`serveBoosts`)

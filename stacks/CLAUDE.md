@@ -7,7 +7,9 @@ Grafana and k8s's monitoring module load). Each folder with more than a compose 
 - `kit/compose.yaml` includes them as one project, with `kit/profiles/<stack>.yaml` adding the Compose profiles (one
   per module) and the kit's paths and names. Profiles never go in the stack files themselves: each one also runs on
   its own (one project per stack, e.g. under a stack manager), and a stack run without `--profile` would skip those
-  services. `k8s/` builds from the same files (images, Traefik's dynamic files and plugins, the bridge's code).
+  services. The one exception is opt-in on its own too: traefik's `cloudflared` (profile `tunnel`, which a stack run
+  on its own turns on with `COMPOSE_PROFILES=tunnel` in its `.env`). It must be in Traefik's project, so Compose
+  recreates it with Traefik, whose network it shares. `k8s/` builds from the same files (images, Traefik's dynamic files and plugins, the bridge's code).
 - Site values come from the instance profile (`instances/CLAUDE.md`): `kit.sh` passes the site's `site.env`; a stack
   run on its own reads it as a global .env beside the stacks. `SITE_HOST` and `DATA_DIR` are required (`${VAR:?…}`),
   and the Ghost stack's `GHOST_DATA_DIR`, so a stack with no profile stops instead of starting as another site on

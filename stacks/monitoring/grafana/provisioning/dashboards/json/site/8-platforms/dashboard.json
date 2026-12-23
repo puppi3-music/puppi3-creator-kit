@@ -131,6 +131,18 @@
         "targetBlank": false,
         "includeVars": false,
         "keepTime": true
+      },
+      {
+        "title": "Security",
+        "type": "link",
+        "url": "/d/puppi3-security",
+        "icon": "dashboard",
+        "tooltip": "",
+        "tags": [],
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": true
       }
     ],
     "variables": [

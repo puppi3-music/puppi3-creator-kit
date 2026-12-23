@@ -17,7 +17,7 @@ shell) and writes each service's environment as a Secret's env file, changing on
 line are refused (an env file can't hold them). Kustomize keeps values like `#campaign-` and `Post in app` (checked).
 With analytics on, the bridge also gets `tinybird-tokens` (its `tinybird__adminToken`, as staging's bridge) and
 waits for it like Ghost. `social.yml`: the stack's labels as a Traefik file (routers `postiz`,
-`postiz-ghost-bridge`, `<ID_PREFIX>-social-preview`), Postiz's name from ConfigMap `social` (`POSTIZ_DOMAIN` from
+`postiz-ghost-bridge`, `<ID_PREFIX>-social-preview`; `SOCIAL_MIDDLEWARES` too), Postiz's name from ConfigMap `social` (`POSTIZ_DOMAIN` from
 `secrets/postiz.env`) through a patch appending to Traefik's `envFrom`; the theme's click and pet routes to the
 bridge are already in `site.yml`.
 **Live listeners with relays:** every relay is one listener on the main TinyIce, so with live on the bridge gets

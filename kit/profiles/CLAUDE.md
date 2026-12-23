@@ -6,7 +6,8 @@ What `kit/compose.yaml` changes in each stack it puts together. The rest of the 
 `kit/compose.yaml` `include:`s `stacks/{traefik,ghost,postiz,icecast}/compose.yaml`, each with its
 `secrets/<stack>.env` (include `env_file`; Ghost's is `GHOST_ENV_FILE`, which kit.sh sets) and merged with
 `profiles/<stack>.yaml`. Profiles never go into the stack files (each also runs on its own, without `--profile`, and
-would skip the services).
+would skip the services), but for traefik's opt-in `cloudflared` (profile `tunnel`, `stacks/CLAUDE.md`), which kit.sh
+turns on from `BEHIND_CLOUDFLARE`, not `MODULES`.
 
 - The profile files also hold the kit's differences from a stack run on its own, with relative paths resolving in the
   stack's folder: Ghost as `<ID_PREFIX>-ghost` (`GHOST_UPSTREAM`, `GHOST_API_URL` follow) with the image's own user
@@ -14,7 +15,7 @@ would skip the services).
   (`env_file: !override`; tb-setup gives it to the folder's owner, `TOKENS_OWNER_FROM_FOLDER`, since compose reads it
   as the user who runs kit.sh); the bridge reads the same file (`env_file`, so `tinybird__adminToken` gives the
   Platforms dashboard Ghost's numbers with no copying into `TINYBIRD_TOKEN`), the bridge's code and Traefik's plugins
-  from the repo, Temporal's config from `kit/postiz/dynamicconfig/`, Postgres in a `pgdata` subfolder (on a Mac it
+  and access-log script (`access-log`'s `./access-log.sh`) from the repo, Temporal's config from `kit/postiz/dynamicconfig/`, Postgres in a `pgdata` subfolder (on a Mac it
   refuses a bind-mounted folder's root, "wrong ownership").
 - A new service in a module stack needs its profile line here, with `logging: *logs` (each file's `x-logging` anchor:
   json-file, 5 x 10 MB as the kubelet keeps; Docker keeps every line otherwise, and traffic-analytics logs every page

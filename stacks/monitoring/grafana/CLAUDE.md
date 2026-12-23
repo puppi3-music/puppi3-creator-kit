@@ -10,10 +10,10 @@ Analytics guide (`kit/docs/analytics-guide.html`) current when dashboards, panel
 change.
 Growth, Platforms and Post have a CLAUDE.md of their own, in their folders (`provisioning/dashboards/json/site/7-growth/`,
 `8-platforms/`, `9-post/`), with what's particular to that dashboard: open it before working on one. This file has the
-other seven (Page included), and everything the dashboards share (files, gotchas, source labels, shared look).
+other eight (Page and Security included), and everything the dashboards share (files, gotchas, source labels, shared look).
 
 ## Files
-- `provisioning/dashboards/json/site/`: the seven classic dashboards are single `*.json` files; the three v2 ones
+- `provisioning/dashboards/json/site/`: the eight classic dashboards are single `*.json` files; the three v2 ones
   (Growth, Platforms, Post) are folders of parts, since Platforms alone was 607 KB: `7-growth/`, `8-platforms/`,
   `9-post/`, each `dashboard.json` (everything but `spec.layout`/`spec.elements`) + one folder per row,
   `NN-<row title>/` (`row.json`: title, section variables, show/hide rule, grid items; `panel-<id>.json` per panel in
@@ -26,7 +26,7 @@ other seven (Page included), and everything the dashboards share (files, gotchas
   `python3 stacks/monitoring/grafana/parts.py split <export.json> stacks/monitoring/grafana/provisioning/dashboards/json/site/<n>-<name>`
   (rewrites only changed parts, removes gone ones). To make another v2 dashboard a folder: `parts.py split <its .json>`
   (removes the file).
-- `tests/`: parts.py's and render.py's (`python3 -m unittest discover -s stacks/monitoring/grafana/tests`; `kit/check.sh`
+- `tests/`: parts.py's, render.py's and ro-tables.py's (`python3 -m unittest discover -s stacks/monitoring/grafana/tests`; `kit/check.sh`
   runs them, and GitHub with it): each folder dashboard is exactly what `split` writes, split and build round-trip, a
   broken folder names what's wrong; a kit render (made-up site `radio.test`, ID_PREFIX `test-radio`) fills every
   placeholder and leaves no `puppi3`, networks and modules switched off drop their rows, rules (listed in `deleteRules`)
@@ -97,7 +97,7 @@ other seven (Page included), and everything the dashboards share (files, gotchas
   dashboard ("JSON.parse: bad escaped character"): regexes there go without backslashes (`[.]`, as the bridge's `sources`).
 - Infinity's `a ? b : c ? d : e` doesn't chain: parenthesise each nested branch.
 - Infinity frames come A-Z: an `organize` transformation sets the column order wherever it matters.
-- MySQL: `grafana_ro` may read only the tables in `TABLES` of `stacks/ghost/grafana-ro.sh` (`stacks/ghost/CLAUDE.md`).
+- MySQL: `grafana_ro` may read only the tables in `TABLES` and the views in `VIEWS` of `stacks/ghost/grafana-ro.sh` (`stacks/ghost/CLAUDE.md`).
   `stacks/monitoring/grafana/ro-tables.py --check` (pre-commit hook) fails when a ghost-mysql query in the dashboards
   or alert rules reads a table not listed (a new one: add it, rerun the script; else "query failed"). Variables in MySQL SQL go only as `"${x:percentencode}"`
   (URL-encoded in a double-quoted literal: never a raw `"` or `\`), decoded in the query by a `WITH v AS (SELECT REPLACE(...))`
@@ -129,8 +129,8 @@ other seven (Page included), and everything the dashboards share (files, gotchas
 ## Overview, Health, Social
 - Overview, Traffic and Growth have annotations "Ghost posts" (MySQL) and "Social posts" (Postiz) (their links open Post:
   `9-post/CLAUDE.md`).
-- All 10 dashboards share the header nav and top links (Post and Page too, though not listed in them; Overview, Health, Traffic, Growth, Members, Content, Social, Platforms).
-- Page (`10-page.json`, uid puppi3-page, classic; not in the nav: style.py's `EXTRA_NAV` marks "Page: ${page:text}"):
+- All 11 dashboards share the header nav and top links (Post and Page too, though not listed in them; Overview, Health, Traffic, Growth, Members, Content, Social, Platforms, Security).
+- Page (`10-page.json`, uid puppi3-page, classic; not in the nav: style.py's `EXTRA_NAV` marks it "Page"):
   one site page, from the bridge's `GET /page.json` (`stacks/postiz/ghost-bridge/stats/CLAUDE.md`). `page` dropdown (page.json `pages`,
   custom values allowed: links pass `var-page=<path>`), hidden `rules` (page.json?path=); tiles Posts that led here
   (`$count(posts[key != "ghost"])`), Visitors to the page (Tinybird `api_kpis?pathname=`, as Post's 11), …of them from the
@@ -169,8 +169,63 @@ other seven (Page included), and everything the dashboards share (files, gotchas
   Threads, TikTok (`tiktok-business` too) rows for those files' `posts` (`text` as Post), for their verdicts; an `organize` sets
   the column order (Infinity frames come A-Z). SoundCloud and Mixcloud uploads count there too.
 
+## Security
+- `11-security.json` (uid puppi3-security, classic): Traefik's access log (`stacks/traefik/CLAUDE.md`: only 4xx/5xx and
+  sign-in attempts) from Loki, datasource uid `loki-access`. Loki and the collector that feeds it aren't the kit's (a
+  site runs its own): the queries expect stream labels `site` (`puppi3` here; one Loki can hold several sites' logs),
+  `router` (`none` = no route matched), `status_class` (`4xx`...), `signin` (`staff`, `magic_link_request`,
+  `magic_link_used`, `postiz`, `grafana`, `none`: the access-log sidecar's `SIGNINS`, sorted), and the JSON line itself
+  for the rest (`| json`; a header field's `-` becomes `_`: `request_X_Real_Ip`).
+  The visitor's address = Cloudflare's `CF-Connecting-IP` when the line has one, else `X-Real-Ip` (`| label_format
+  ip=…`, tables and the magic-link rule alike): X-Real-Ip is the visitor only when real-ip trusted
+  the sender, and a router that rewrites the source address on its port forward makes every request look like its own
+  (seen on a real site: all from the router, country set). CF-Connecting-IP can be written by a request made straight
+  to the server, so it's believable only while Traefik sees Cloudflare's addresses; the descriptions say so.
+  Only the site's own names: every query has `| RequestHost=~"$hosts"` right after `| json` (`hosts`: a hidden constant,
+  @SITE_HOST@ and anything under it), since one Traefik's log has every site on the server. A new query needs it too;
+  the staff and magic-link rules have the same filter written out (the quiet-log rule counts every name on purpose).
+  Variables, on every query: `router` (Loki label values, in Loki's own form, `label` + `stream` + `type` 1: Prometheus's
+  `qryType` form lists nothing; its regex keeps the site's routers, so a router with a new name goes there), `address` (a textbox, `|= "$address"`: empty = all), `from`
+  (through Cloudflare or not: `request_Cf_Connecting_Ip=~"$from"`), `cancelled` (499s, hidden unless asked for: a
+  browser that stopped waiting, mostly Grafana's own panels) and `filters` (ad hoc: what a click sets).
+  The log explorer under the tiles: volume by status (1115), the lists Status, Site, Page, Browser (1116-1119, each
+  value a link adding `var-filters=<field>|=|<value>`) and the log (1114: its fields' + and − set the same filters).
+  Grafana puts a filter after a query's parser, so every query parses the whole line (`| json`, never `| json x="…"`:
+  a filter on a field it didn't take out matches nothing), and none may hold an operator between two queries (`or
+  vector(0)`, `+`): Grafana 13.2.3 then repeats the query inside itself, a parse error. Zeros come from a query of
+  their own (`Z`, `vector(0)`) added by calculateField (1104, 1107). A value with a `|` in it is cut there by the link;
+  the log's + takes it whole.
+  Tiles over `$__range`; charts a rolling hour's count at each step (`count_over_time(...[1h])`, min interval 5m, axis
+  "in the hour before"; "worked vs failed" `or vector(0)`). Not an hourly step: Grafana aligns a range query's steps to
+  their size, so the hour under way is drawn at the next full hour, in the future ("Data outside time range" on a new
+  log). Tables: `noValue` 0 only for number columns (byType), a blank Country = "– (not through Cloudflare)"; tables Top addresses (instant queries joined by `merge`: lines,
+  failed sign-ins, magic links asked for) and Top countries; Latest sign-ins (1113, a log query in a
+  table: `extractFields` on `labels`, `filterFieldsByName`, `organize`; every kind, worked or not, its Result a
+  `label_format`: Loki's templates have no regexMatch, hence `hasPrefix`). "Signed in" (1111, 1112) = staff, Postiz and
+  Grafana sign-ins answered 2xx/3xx, not sign-outs (DELETE) or password resets. A row's cells all link to the log on its
+  own (`viewPanel=panel-1114`) with that row's address, country, or one request (its `time`, a hidden column, and
+  address); Grafana makes no link on an empty value (no country). "Failed" everywhere = a
+  4xx/5xx except a staff 403 (Ghost emailing a new device its code: `| signin != "staff" or DownstreamStatus != "403"`).
+- Three tables from Ghost's MySQL under it. Staff sessions (1120): the view `grafana_views.staff_sessions`
+  (`stacks/ghost/CLAUDE.md`), whatever the time range; a row opens the log on its address over 14 days. Latest member
+  sign-ins (1121): `members_login_events` + `members`, in the time range. Ghost keeps no list of members signed in (only
+  their cookie) and no address with a sign-in; `members.geolocation` is where it first saw them. So a row opens the log
+  from 5 s before to 10 after (`log_from`/`log_to`, hidden columns, epoch ms), filtered on `signin=magic_link_used`: a link
+  and an emailed code both end in `GET /members/?token=`. The email is never joined to an address in a query.
+  Who asked for magic links (1122): the view `grafana_views.magic_links`, about a day back (Ghost deletes older ones);
+  a row opens the log from 10 s before to 30 after on `signin=magic_link_request`. Ghost makes the link before it sends
+  the email, so a row doesn't prove the email went out (a failed send = a 500 in the log). A sign-in with an email that
+  isn't a member's gets a 201 like any other, but no link and no email: a 201 well under a second is usually that (a
+  send through Proton took her 3-4 s).
+- Its rules: alerts.yml's "puppi3 security" group: more than 5 refused staff sign-ins in 15 minutes, more than 10
+  magic links asked for from one address in an hour, and no line at all in 6 hours (no data = alerting).
+- The kit has no Loki yet: render.py's `OFF["security"]` (the `loki-access` uid, and any panel linking into Security's log) is always off for the kit and cloud
+  profiles, so the dashboard goes (with its nav links) and so do its rules, which `NEVER_IN_KIT` keeps out of
+  `deleteRules` (no kit site ever had them). Tests: `test_no_security`. When the kit gets a Loki, make `security` a
+  module there instead.
+
 ## Shared look, refresh
-- All auto-refresh (`"refresh"`: Health 1m, the rest 5m; staging copies inherit it).
+- All auto-refresh (`"refresh"`: Health and Security 1m, the rest 5m; staging copies inherit it).
 - Shared look: `stacks/monitoring/grafana/style.py` (pre-commit `--check`; run it to fix) sets the same top links + header nav (panel 9000,
   from `NAV`, links carry `?${__url_time_range}`; Post's (`OWN_TIME`) don't, nor keepTime: its range is the post's), shared crosshair, time series tooltip multi/desc, legend list bottom,
   bars fill 60, lines 2 px fill 10 (0 over bars), tables `cellHeight` sm, `value_and_name` stats `orientation`

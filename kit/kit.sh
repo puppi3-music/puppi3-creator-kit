@@ -6,15 +6,16 @@
 #   secrets/*.env     each stack's secrets (traefik, ghost, postiz, icecast, monitoring)
 #   data/             everything the site keeps (DATA_DIR), Traefik's dynamic/ files among it, Ghost's in data/ghost/
 #   (a site made before kit 1.2.0 has secrets/puppi3.env and data/puppi3/: kept, and used as they are)
-# Profiles come from the profile's MODULES. Every run copies the kit's Traefik files into data/traefik/dynamic/ as
-# kit-*.yml (a site's own routes go beside them, under other names) and, with monitoring, writes Prometheus's config and
-# renders the dashboards and alert rules for the site (data/monitoring/). A first `up` starts tb-setup alone first: compose
-# reads Tinybird's tokens (tb-setup writes them) only when it creates a container, so Ghost waits for them.
+# Profiles come from the profile's MODULES (tunnel from BEHIND_CLOUDFLARE=tunnel). Every run copies the kit's Traefik
+# files into data/traefik/dynamic/ as kit-*.yml (a site's own routes go beside them, under other names) and, with
+# monitoring, writes Prometheus's config and renders the dashboards and alert rules for the site (data/monitoring/).
+# A first `up` starts tb-setup alone first: compose reads Tinybird's tokens (tb-setup writes them) only when it
+# creates a container, so Ghost waits for them.
 set -euo pipefail
 
 KIT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$KIT")"
-[ $# -ge 2 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 SITE_DIR="$(cd "$1" && pwd)"; shift
 [ -f "$SITE_DIR/site.env" ] || { echo "kit.sh: no site.env in $SITE_DIR (make the site with kit/setup.sh)" >&2; exit 1; }
 
@@ -22,6 +23,13 @@ SITE_DIR="$(cd "$1" && pwd)"; shift
 val() { sed -n "s/^$1=//p" "$SITE_DIR/site.env" | tail -1; }
 ID_PREFIX="$(val ID_PREFIX)"; MODULES="$(val MODULES)"
 [ -n "$ID_PREFIX" ] || { echo "kit.sh: set ID_PREFIX in site.env" >&2; exit 1; }
+# A Cloudflare Tunnel (BEHIND_CLOUDFLARE=tunnel): Traefik's stack's tunnel profile (cloudflared) on, with its token
+TUNNEL=no; [ "$(val BEHIND_CLOUDFLARE)" = tunnel ] && TUNNEL=yes
+if [ $TUNNEL = yes ] && [ "${1:-}" = up ] && ! grep -q '^TUNNEL_TOKEN=.' "$SITE_DIR/secrets/traefik.env" 2>/dev/null; then
+    echo "kit.sh: BEHIND_CLOUDFLARE=tunnel needs the tunnel's token in TUNNEL_TOKEN in secrets/traefik.env" >&2
+    echo "  (Cloudflare's dashboard: Zero Trust -> Networks -> Tunnels; the Setup guide, \"A Cloudflare Tunnel\")" >&2
+    exit 1
+fi
 
 export SITE_DIR DATA_DIR="$SITE_DIR/data"
 # The Ghost stack's folder and secrets file: ghost, or puppi3 in a site made before kit 1.2.0 (the stack's old name),
@@ -45,6 +53,7 @@ args=(-p "$ID_PREFIX" "${files[@]}" --env-file "$SITE_DIR/site.env")
 for m in analytics social live monitoring; do
     case ",$MODULES,:$1" in *",$m,"*|*:down) args+=(--profile "$m") ;; esac
 done
+case "$TUNNEL:$1" in yes:*|*:down) args+=(--profile tunnel) ;; esac
 # Phone notifications: site.env's NTFY_URL for the bridge too (the shell's value wins over secrets/postiz.env's)
 export NTFY_URL="$(val NTFY_URL)"
 
@@ -211,12 +220,23 @@ lan_probe() {
     [ "$n" = 2 ] || echo "  (They weren't made by this site: another site's may use them too.)" >&2
 }
 
+# After an up: said each time while Postiz lets anyone make an account (setup.sh leaves sign-ups open for the owner's
+# own). Postiz takes anything but `true` as open; compose takes nothing set as `true`.
+signups_open() {
+    [ "${1:-}" = up ] || return 0
+    case ",$MODULES," in *,social,*) ;; *) return 0 ;; esac
+    local v; v="$(sed -n 's/^POSTIZ_DISABLE_REGISTRATION=//p' "$SITE_DIR/secrets/postiz.env" 2>/dev/null | tail -1 | sed 's/[[:space:]]*#.*//; s/["'"'"']//g')" || true
+    case "$v" in true|"") return 0 ;; esac
+    echo "kit.sh: warning: anyone can make an account on this site's Postiz (POSTIZ_DISABLE_REGISTRATION=$v)." >&2
+    echo "  Once you've made yours, set it to true in $SITE_DIR/secrets/postiz.env and run this up again." >&2
+}
+
 compose() { docker compose "${args[@]}" "$@"; }
 # A module switched off since its containers were made: up leaves them running (Compose skips services outside the
 # active profiles), so they're stopped and removed here first, with their anonymous volumes (the data stays in data/)
 if [ "${1:-}" = up ]; then
     every=(-p "$ID_PREFIX" "${files[@]}" --env-file "$SITE_DIR/site.env"
-           --profile analytics --profile social --profile live --profile monitoring)
+           --profile analytics --profile social --profile live --profile monitoring --profile tunnel)
     on_now="$(docker compose "${args[@]}" config --services 2>/dev/null)"
     off=()
     for svc in $(docker compose "${every[@]}" ps -a --services 2>/dev/null); do
@@ -269,3 +289,4 @@ if [ "${1:-}" = up ] && [ -n "${mon:-}" ] && [ -n "${alerts_before:-}" ] && [ "$
     [ "$(docker inspect -f '{{.State.Running}}' "$ID_PREFIX-grafana" 2>/dev/null)" = true ]; then
     docker restart "$ID_PREFIX-grafana" >/dev/null && echo "kit.sh: Grafana restarted to read the changed alert rules"
 fi
+signups_open "$@"

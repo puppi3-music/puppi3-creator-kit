@@ -8,7 +8,7 @@ services:
     # Pinned: the bridge's photo rules (IMAGE_RULES in ghost-bridge/share/media.mjs) were checked against this
     # version's source. To upgrade, read the release notes, change the tag, Deploy, restart postiz once
     # Temporal is healthy, and check the Postiz calendar after the next post with photos.
-    image: ghcr.io/gitroomhq/postiz-app:v2.24.0
+    image: ghcr.io/gitroomhq/postiz-app:v2.30.1
     container_name: postiz
     restart: unless-stopped
     environment:
@@ -67,8 +67,9 @@ services:
       - traefik.http.routers.postiz.entrypoints=https
       - traefik.http.routers.postiz.tls.certresolver=${TLS_RESOLVER:-cf}
       # cloudflare-only (traefik/dynamic/cloudflare-only.yml), then real-ip (real-ip.yml): Postiz sees the visitor's real
-      # address, not one a visitor put in front of X-Forwarded-For (its sign-in limits count by address)
-      - traefik.http.routers.postiz.middlewares=cloudflare-only@file,real-ip@file
+      # address, not one a visitor put in front of X-Forwarded-For (its sign-in limits count by address). Then the site's
+      # own, if any: SOCIAL_MIDDLEWARES in its profile, a comma list with their provider (my-headers@file)
+      - traefik.http.routers.postiz.middlewares=cloudflare-only@file,real-ip@file${SOCIAL_MIDDLEWARES:+,}${SOCIAL_MIDDLEWARES:-}
       - traefik.http.services.postiz.loadbalancer.server.port=5000
     # The page and the API (any answer under 500; the API's 401 without a key is fine): a backend that died while the
     # page still loads (started before Redis, after a power cut) shows as unhealthy. Docker doesn't restart an unhealthy
@@ -102,9 +103,9 @@ services:
       # Relative on purpose: a stack manager that runs compose inside its own container (stacks/CLAUDE.md)
       # wouldn't see an absolute host path here (volumes are fine - the host resolves those).
       context: ./ghost-bridge
-      # node:24.22.0-alpine + ffmpeg (for audio clips); no Dockerfile needed
+      # node:24.24.0-alpine + ffmpeg (for audio clips); no Dockerfile needed
       dockerfile_inline: |
-        FROM node:24.22.0-alpine
+        FROM node:24.24.0-alpine
         RUN apk add --no-cache ffmpeg
     image: postiz-ghost-bridge:local
     pull_policy: build
@@ -163,8 +164,8 @@ services:
       TIKTOK_PRIVACY: "${TIKTOK_PRIVACY:-SELF_ONLY}"  # only used with DIRECT_POST; unaudited TikTok apps must use SELF_ONLY
       DRY_RUN: "${GHOST_BRIDGE_DRY_RUN:-false}"
       # Social preview of a draft: the "Social preview" button on Ghost's post preview (the theme) opens
-      # https://<SITE_HOST>/ghost/social-preview/<uuid>/, routed here, for staff signed in to Ghost Admin only.
-      # Reads the draft with this key; never posts.
+      # https://<SITE_HOST>/ghost/social-preview/<uuid>/, routed here, for staff signed in to Ghost Admin only (its
+      # saves also take a Ghost Admin API token, for a script). Reads the draft with this key; never posts.
       GHOST_API_URL: "http://website-puppi3:2368"   # Ghost directly over the proxy network, not through Cloudflare
       GHOST_ADMIN_API_KEY: "${GHOST_ADMIN_API_KEY:-}"     # a Ghost custom integration's Admin API key; empty = off
       # Instagram numbers for Grafana's Social dashboard (you post Instagram by hand, so Postiz doesn't see those
@@ -306,7 +307,7 @@ services:
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.priority=100
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.entrypoints=https
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.tls.certresolver=${TLS_RESOLVER:-cf}
-      - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.middlewares=cloudflare-only@file
+      - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.middlewares=cloudflare-only@file${SOCIAL_MIDDLEWARES:+,}${SOCIAL_MIDDLEWARES:-}
       - traefik.http.routers.${ID_PREFIX:-puppi3}-social-preview.service=postiz-ghost-bridge
       - traefik.http.services.postiz-ghost-bridge.loadbalancer.server.port=8080
     # Traefik routes to it only once healthy, so it's checked often (a wget, cheap)
@@ -322,7 +323,7 @@ services:
         condition: service_started
 
   postiz-postgres:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     container_name: postiz-postgres
     restart: unless-stopped
     environment:
@@ -344,7 +345,7 @@ services:
       start_period: 10s
 
   postiz-redis:
-    image: redis:7.2.16
+    image: redis:7.2.17
     container_name: postiz-redis
     restart: unless-stopped
     volumes:
@@ -362,7 +363,7 @@ services:
   # Temporal (workflow engine Postiz uses for scheduling/publishing)
   # -----------------------
   postiz-temporal-postgres:
-    image: postgres:16.15
+    image: postgres:16.16
     container_name: postiz-temporal-postgres
     restart: unless-stopped
     environment:
@@ -380,7 +381,7 @@ services:
       start_period: 10s
 
   postiz-temporal:
-    image: temporalio/auto-setup:1.28.1
+    image: temporalio/auto-setup:1.28.4
     container_name: postiz-temporal
     restart: unless-stopped
     environment:
@@ -414,7 +415,7 @@ services:
   # an ssh tunnel, ssh -L 8233:127.0.0.1:8233 <you>@<this machine>, then http://localhost:8233
   # Remove this service if you don't want it.
   postiz-temporal-ui:
-    image: temporalio/ui:2.34.0
+    image: temporalio/ui:2.61.0
     container_name: postiz-temporal-ui
     restart: unless-stopped
     environment:

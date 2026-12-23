@@ -67,8 +67,9 @@ to move anything. Nothing of a site goes in
   from it (the posting ones; none named = the default list); the Let's Encrypt email only for `cf`/`le`. `setkey`
   fills a commented-out `#KEY=` default in place; `rand` is Python's `secrets` (tr|head spun when SIGPIPE was
   ignored); no folder or `-…` prints the usage. site.env gets its own header
-  (the example's is about `instances/`). (`TLS_RESOLVER` defaults to `cf` behind
-  Cloudflare, `le` otherwise: Let's Encrypt's TLS challenge can't pass Cloudflare's proxy; with `cf` and no token it
+  (the example's is about `instances/`). `BEHIND_CLOUDFLARE` is `true`, `tunnel` (a Cloudflare Tunnel: the printed
+  steps say how to make it and its public hostnames instead of DNS records) or `false`. (`TLS_RESOLVER` defaults to
+  `cf` behind Cloudflare (its proxy or a tunnel), `le` otherwise: Let's Encrypt's TLS challenge can't pass Cloudflare's proxy; with `cf` and no token it
   prints a step for `CLOUDFLARE_DNS_API_TOKEN`) (or taking them from the environment, e.g.
   `SITE_HOST=… kit/setup.sh <folder> --yes`); `secrets/<stack>.env` from `stacks/<stack>/.env.example` with its comments
   (less its first line, its "Site values" part, which site.env has, and `NTFY_URL`, which kit.sh passes from site.env) plus `examples/<stack>.env.example` as it is (the kit-only ones: icecast's TinyIce passwords, monitoring's
@@ -89,14 +90,14 @@ to move anything. Nothing of a site goes in
   kept), but TinyIce's passwords, config and Prometheus's password file are still made, so switching it on later is
   `MODULES` + `up -d`.
 - `kit.sh <folder> <compose command…>`: runs `compose.yaml` as project `<ID_PREFIX>` with the profile, `SITE_DIR`,
-  `DATA_DIR=<folder>/data` and `--profile` from `MODULES` (`down`: every profile, so a module switched off since goes
-  too); exports site.env's `NTFY_URL` (the one place for it: the shell's value wins over `secrets/postiz.env`); on `up`,
+  `DATA_DIR=<folder>/data` and `--profile` from `MODULES`, `tunnel` with `BEHIND_CLOUDFLARE=tunnel` (an `up` stops
+  if `secrets/traefik.env` has no `TUNNEL_TOKEN`) (`down`: every profile, so a module switched off since goes too); exports site.env's `NTFY_URL` (the one place for it: the shell's value wins over `secrets/postiz.env`); on `up`,
   stops if a container with one of the stacks' fixed names (`traefik`, `tinyice`, `postiz*`) belongs to another
   project (one kit site per Docker host), and stops and removes (`rm -s -f -v`) the containers of a module switched
   off since (Compose's `up` leaves services outside the active profiles running); makes `proxy`/`monitoring` with the label `creatorkit.site` and notes one
   that was there already; on `up`, `lan_check` warns when the site's `lan-only.yml` lets in an IPv4 gateway of
   `proxy`/`monitoring` (Docker's relay hands connections over from there), or on Docker Desktop `192.168.65.1` (every
-  connection's address there: the names can't be home-only, fine unless 80/443 are forwarded to it); then, after an `up` on Docker Desktop with that address let in, `lan_probe` asks for `traefik.<LAN_DOMAIN>` on `HTTP_PORT` from this computer and on a 403 says how to make `proxy`/`monitoring` again (`down`, `docker network rm`, `up`): seen 2026-10-17, two-day-old networks handed connections over from their gateway (a Docker Desktop restart alone doesn't do it; cause unknown), so every home-network-only page answered 403 (kit/test.sh's Grafana checks with them); copies the kit's Traefik files into `data/traefik/dynamic/`
+  connection's address there: the names can't be home-only, fine unless 80/443 are forwarded to it); then, after an `up` on Docker Desktop with that address let in, `lan_probe` asks for `traefik.<LAN_DOMAIN>` on `HTTP_PORT` from this computer and on a 403 says how to make `proxy`/`monitoring` again (`down`, `docker network rm`, `up`): seen 2026-10-17, two-day-old networks handed connections over from their gateway (a Docker Desktop restart alone doesn't do it; cause unknown), so every home-network-only page answered 403 (kit/test.sh's Grafana checks with them); with social on, warns after an `up` while Postiz's sign-ups are open (`signups_open`: `POSTIZ_DISABLE_REGISTRATION` in `secrets/postiz.env` set to anything but `true`, which is how Postiz reads it); copies the kit's Traefik files into `data/traefik/dynamic/`
   as `kit-*.yml` (`puppi3.yml` as `kit-site.yml`; never staging.yml, staging-bar.yml or the NAS's lan-only.yml);
   without `live` it exports `LIVE_STATS=false` (the bridge's live-show polling;
   the shell's value wins over site.env's), with it `LIVE_MOUNT` = the source mount from TinyIce's `config.json` (its mp3
@@ -135,7 +136,9 @@ to move anything. Nothing of a site goes in
   is: `kit up`'s images pulled and containers started or healthy, kit.sh's notes and errors, with the time since the
   `up` (`progress`; Compose's layer lines only in the log), and what each `wait_for` waits for; the full logs are in
   `$SP` (printed at the start, removed at the end). Cloudflare-only (403, then
-  `LOCAL_RANGES` in `TRUSTED_EXTRA`), the kit's theme uploaded through the Admin API, ffmpeg streaming
+  `LOCAL_RANGES` in `TRUSTED_EXTRA`), a tunnel (cloudflared started on a made-up token; requests from inside Traefik's
+  container stand in for it: let in under `true` and `tunnel`, CF-Connecting-IP believed, Cloudflare's ranges out,
+  no token refused, cloudflared gone with `false`), the kit's theme uploaded through the Admin API, ffmpeg streaming
   Ogg to TinyIce, a muted browser (`theme-test/kit-site.mjs`, `kit/theme-test/CLAUDE.md`: looks like a visitor's Chrome, or Ghost's tracker skips
   it) for the LIVE NOW bar, plays, beacons and a page hit (country from page-hit-country: the browser says UTC), the
   bridge's health, performance and a signed webhook's DRY_RUN preview, Postiz's search fields in Temporal's Postgres (no

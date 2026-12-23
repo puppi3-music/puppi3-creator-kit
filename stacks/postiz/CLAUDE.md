@@ -21,7 +21,8 @@ the settings it passes, and Postiz.
   (Search Console's default property, the host lists' default), `SITE_NAME` (weekly summary's title), `ID_PREFIX`
   (Grafana uids `<ID_PREFIX>-overview`/`-post` in the notices' buttons; `METRIC_PREFIX` = it with `-` as `_`, the
   `/metrics` counters `<prefix>_puppy_pets_total`, `_link_clicks_total`, `_live_*`, `_stats_*`; the Social preview router
-  `<ID_PREFIX>-social-preview`, a compose label), `SITE_HOSTS` (the site's
+  `<ID_PREFIX>-social-preview`, a compose label; it and Postiz's router also take the site's own middlewares from
+  `SOCIAL_MIDDLEWARES`, a comma list with their provider, `my-headers@file`; empty = none), `SITE_HOSTS` (the site's
   names: links there are its pages, not clicks off it; compose adds staging's), `LIVE_HOSTS` ("Live stream" clicks),
   `PETS` (false: `/.puppy/pets`, `/pets.json` and the counter all 404/absent), `NETWORKS` (empty = all; a network left
   out is off like its `<NAME>_STATS=false`: `networkOn`, in `collector()` and IG/YT/SC's flags), `GRAFANA_URL` (empty =
@@ -34,7 +35,7 @@ the settings it passes, and Postiz.
   check stops the build when a default there differs from compose's). `DRAFT_TAG` is `${DRAFT_TAG-…}`: empty = no tag.
   Staging's bridge reads the same variables with the same defaults. The collectors' `<NAME>_STATS` switches and
   `POSTIZ_STATS*` stay fixed (`NETWORKS` picks networks per site).
-- postiz: Postiz (pinned `v2.24.0`: the bridge's photo rules were checked against it), Postgres, Redis, Temporal (+ Postgres, which also holds its searchable records: `ENABLE_ES=false` and `SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES=true`, unlike Postiz's own compose file; Elasticsearch held ~0.7 GB. Postgres has 3 searchable text fields, Postiz adds `postId` and `organizationId` at start and finds a post's running job by `postId`; jobs scheduled before the kit 1.3.1 switch aren't found by that search), and `postiz-ghost-bridge` (`ghost-bridge/`, its own CLAUDE.md): compose mounts the folder
+- postiz: Postiz (pinned `v2.30.1`: the bridge's photo rules were checked against it), Postgres, Redis, Temporal (+ Postgres, which also holds its searchable records: `ENABLE_ES=false` and `SKIP_ADD_CUSTOM_SEARCH_ATTRIBUTES=true`, unlike Postiz's own compose file; Elasticsearch held ~0.7 GB. Postgres has 3 searchable text fields, Postiz adds `postId` and `organizationId` at start and finds a post's running job by `postId`; jobs scheduled before the kit 1.3.1 switch aren't found by that search), and `postiz-ghost-bridge` (`ghost-bridge/`, its own CLAUDE.md): compose mounts the folder
   read-only at /app, so a new module (subfolders too) needs no compose line; `user: root` (as the kit's profile: an
   image built from `ghost-bridge/Dockerfile`, USER node, couldn't write `data/`; staging's bridge too); healthcheck every 5 s (Traefik routes
   only to healthy); `stop_grace_period: 5m` (the bridge finishes a share in progress); registration defaults closed
@@ -47,7 +48,10 @@ the settings it passes, and Postiz.
   (v2.12 brought Temporal; majors have needed compose changes), then the source the bridge relies on:
   `valid.url.path.ts`, `custom.upload.validation.ts`, the instagram/tiktok/threads/bluesky providers and their settings
   DTOs, `validatePosts` in `posts.service.ts`; after the new tag is up, restart postiz once Temporal is healthy, and
-  check the calendar after the next post with photos. Temporal changes only with `gitroomhq/postiz-docker-compose`,
+  check the calendar after the next post with photos. Since 2.25.1 its start no longer passes `--accept-data-loss` to
+  `prisma db push`: a database change that would lose data stops it from starting (the container restarts over and over,
+  the reason in `docker logs postiz`). Leave `ENCRYPTION_PROVIDER` unset: the bridge reads the channels' tokens from
+  the database (`stats/`), and encrypted ones would end its per-post numbers. Temporal changes only with `gitroomhq/postiz-docker-compose`,
   keeping no Elasticsearch. The public API (`http://postiz:5000/api/public/v1`, header `Authorization: <key>`):
   `upload-from-url` takes only a public https address ending in .png/.jpg/.jpeg/.gif/.webp/.mp4 (`upload`, multipart,
   for the rest: the audio clips, converted photos); `POST /posts` (one per channel, so one failure doesn't stop the

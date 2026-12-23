@@ -1,25 +1,32 @@
 # Cloudflare only, for the public website names (the site, postiz, live...). They're all proxied by Cloudflare,
 # but ports 80/443 are open on the server, and once its own address is known (any DNS-only name gives it away),
 # anyone could connect to it directly with the site's Host and skip Cloudflare, faking the visitor headers Ghost
-# relies on. Use it as a router middleware on every public website route (not on a service that has to stay
+# relies on. Through a Cloudflare Tunnel (BEHIND_CLOUDFLARE=tunnel) that's closed for good: cloudflared runs in
+# Traefik's own network namespace, so the tunnel's requests come from loopback, and only loopback is let in. Use it as a router middleware on every public website route (not on a service that has to stay
 # direct):
 #   traefik.http.routers.<name>.middlewares=cloudflare-only@file
 # The client's own address is checked (not X-Forwarded-For). The home network is allowed too.
 # Cloudflare's ranges: https://www.cloudflare.com/ips (checked 2026-09-28). They rarely change; when they
 # do, update this list, real-ip.yml AND forwardedHeaders.trustedIPs in ../compose.yaml.
-# A Go template (as puppi3.yml): BEHIND_CLOUDFLARE=false (instance profile, via ../compose.yaml) makes it allow
-# everyone, for a kit site that isn't behind Cloudflare; TRUSTED_EXTRA (comma-separated ranges, e.g. the
+# A Go template (as puppi3.yml), on BEHIND_CLOUDFLARE (instance profile, via ../compose.yaml): true (the default) =
+# Cloudflare's ranges and loopback (a tunnel works too: switch to it with no gap); tunnel = loopback only; false =
+# everyone, for a kit site that isn't behind Cloudflare. TRUSTED_EXTRA (comma-separated ranges, e.g. the
 # home network; "none", the default, = no others) is allowed besides Cloudflare.
 {{- $extra := env "TRUSTED_EXTRA" | default "none" | splitList "," }}
+{{- $cf := env "BEHIND_CLOUDFLARE" | default "true" }}
 http:
   middlewares:
     cloudflare-only:
       ipAllowList:
         sourceRange:
-{{- if eq (env "BEHIND_CLOUDFLARE" | default "true") "false" }}
+{{- if eq $cf "false" }}
           - "0.0.0.0/0"
           - "::/0"
 {{- else }}
+          # The tunnel: cloudflared, in Traefik's network namespace
+          - "127.0.0.1/32"
+          - "::1/128"
+{{- if ne $cf "tunnel" }}
           - "173.245.48.0/20"
           - "103.21.244.0/22"
           - "103.22.200.0/22"
@@ -42,6 +49,7 @@ http:
           - "2405:8100::/32"
           - "2a06:98c0::/29"
           - "2c0f:f248::/32"
+{{- end }}
           # TRUSTED_EXTRA: puppi3's is the home network, as in lan-only.yml
 {{- range $extra }}{{ if ne (trim .) "none" }}
           - "{{ trim . }}"

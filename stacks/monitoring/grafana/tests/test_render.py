@@ -48,13 +48,13 @@ class Values(unittest.TestCase):
 
     def test_kit_values(self):
         k = self.kit_values()
-        self.assertEqual(k["off"], {"pets"})
+        self.assertEqual(k["off"], {"pets", "security"})  # security: the kit has no Loki yet
         self.assertEqual(k["values"]["LIVE_HOST"], "live.radio.test")
         self.assertEqual(k["values"]["TZ_HOURS"], "5")
         self.assertEqual(k["values"]["NTFY_TOPIC"], "test-radio-alerts")
-        self.assertEqual(self.kit_values(PETS="true")["off"], set())
+        self.assertEqual(self.kit_values(PETS="true")["off"], {"security"})
         # pets need the social module (the bridge counts them)
-        self.assertEqual(self.kit_values(PETS="true", MODULES="analytics")["off"], {"social", "live", "pets"})
+        self.assertEqual(self.kit_values(PETS="true", MODULES="analytics")["off"], {"social", "live", "pets", "security"})
         self.assertEqual(self.kit_values(NETWORKS="ghost, bluesky")["networks"], {"ghost", "bluesky"})
         self.assertTrue(self.kit_values(NTFY_URL="")["ntfy_off"])
         with self.assertRaises(SystemExit):
@@ -143,6 +143,14 @@ class KitRender(unittest.TestCase):
         # a dashboard with nothing left goes, and the others' links to it too
         self.assertNotIn("6-social.json", dashboards)
         self.lacks(text, "/d/test-radio-social", "the dashboards")
+
+    def test_no_security(self):
+        """Security reads the access log in Loki, which the kit doesn't have yet: gone, with its links and rules,
+        and its rules not under deleteRules (no kit site ever had them)"""
+        dashboards, alerts = self.render()
+        self.assertNotIn("11-security.json", dashboards)
+        self.lacks("".join(dashboards.values()), "/d/test-radio-security|loki-access", "the dashboards")
+        self.lacks(alerts, "loki-access|test-radio-(signin|magic|access)", "the alert rules")
 
     def test_no_phone_alerts(self):
         _, alerts = self.render(NTFY_URL="")

@@ -1,6 +1,6 @@
 services:
   traefik:
-    image: traefik:v3.7.13   # pinned; to upgrade, read the release notes, change the tag, then stop and start the stack
+    image: traefik:v3.7.23   # pinned; to upgrade, read the release notes, change the tag, then stop and start the stack
     restart: unless-stopped
     container_name: traefik
     extra_hosts:
@@ -23,8 +23,9 @@ services:
       # Believe X-Forwarded-For & co. only from Cloudflare (same ranges as dynamic/cloudflare-only.yml and
       # dynamic/real-ip.yml; keep all three in step), so the sites see the visitor's address instead of a
       # Cloudflare server's. Cloudflare keeps a visitor's own X-Forwarded-For in front, so Ghost's routes also
-      # use real-ip, which replaces it with Cloudflare's CF-Connecting-IP.
-      - --entrypoints.https.forwardedHeaders.trustedIPs=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+      # use real-ip, which replaces it with Cloudflare's CF-Connecting-IP. Loopback (127.0.0.1, ::1) too: the tunnel's
+      # cloudflared (below), in Traefik's own network namespace, the only thing that connects from there.
+      - --entrypoints.https.forwardedHeaders.trustedIPs=127.0.0.1/32,::1/128,173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
       - --entrypoints.web.transport.respondingTimeouts.idleTimeout=3600
       # Traefik v3 cuts any request still being read after 60 s, so big LAN uploads (ntfy attachments) died
       # part way with nothing in the app's logs. 15 min, as on https.
@@ -54,6 +55,30 @@ services:
       # Cloudflare Turnstile's check on sign-ups and sign-ins (dynamic/puppi3.yml's signup route, only with both
       # TURNSTILE_* keys below): the same, a restart for plugin changes.
       - --experimental.localPlugins.turnstile.moduleName=creatorkit/turnstile
+      # The access log, for security: every request as JSON into the in-memory access-log-raw volume, from which
+      # the access-log service below keeps only errors (4xx/5xx) and sign-in attempts, in DATA_DIR/traefik/logs/,
+      # 14 days. A line has the visitor's address as real-ip left it (request_X-Real-Ip; on a route without real-ip
+      # that's the connecting address, so request_Cf-Connecting-Ip too, to be believed only when ClientAddr is
+      # Cloudflare's or loopback, the tunnel's). Read at Traefik's start: a change here needs the stack recreated.
+      - --accesslog=true
+      - --accesslog.filepath=/raw/access.log
+      - --accesslog.format=json
+      # X-Forwarded-For's leftmost address when the sender is trusted: anyone can write one, so it's left out
+      - --accesslog.fields.names.ClientHost=drop
+      - --accesslog.fields.names.StartLocal=drop
+      # The whole query string: magic links carry their sign-in token in it
+      - --accesslog.fields.queryparameters.defaultmode=drop
+      # Headers: none but these (Cookie, Authorization & co. named too, so a changed default can't let them in)
+      - --accesslog.fields.headers.defaultmode=drop
+      - --accesslog.fields.headers.names.User-Agent=keep
+      - --accesslog.fields.headers.names.X-Real-Ip=keep
+      - --accesslog.fields.headers.names.CF-Connecting-IP=keep
+      - --accesslog.fields.headers.names.CF-IPCountry=keep
+      - --accesslog.fields.headers.names.CF-Ray=keep
+      - --accesslog.fields.headers.names.Cookie=drop
+      - --accesslog.fields.headers.names.Set-Cookie=drop
+      - --accesslog.fields.headers.names.Authorization=drop
+      - --accesslog.fields.headers.names.Proxy-Authorization=drop
     ports:
       - 80:80
       - 443:443
@@ -81,6 +106,7 @@ services:
       - ${DATA_DIR:?set it in the site's profile}/traefik/letsencrypt:/letsencrypt
       - ${DATA_DIR:?set it in the site's profile}/traefik/dynamic:/dynamic
       - ${DATA_DIR:?set it in the site's profile}/traefik/plugins-local:/plugins-local:ro
+      - access-log-raw:/raw
     networks:
       - proxy
       - monitoring
@@ -106,6 +132,49 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - docker-api
+
+  # The access log's sift (access-log.sh): once a minute, Traefik's lines from access-log-raw, only the errors and
+  # sign-in attempts kept, one file a day (UTC) in DATA_DIR/traefik/logs/ (root only), 14 days. No network, nothing
+  # writable but those two. If it stops, the site is fine: Traefik's writes fail once the volume is full.
+  access-log:
+    image: busybox:1.37.0
+    restart: unless-stopped
+    command: [sh, /access-log.sh]
+    environment:
+      - KEEP_DAYS=14
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=64m,mode=0700   # its copy of a minute's lines: as big as access-log-raw
+    volumes:
+      - ${DATA_DIR:?set it in the site's profile}/traefik/access-log.sh:/access-log.sh:ro
+      - ${DATA_DIR:?set it in the site's profile}/traefik/logs:/logs
+      - access-log-raw:/raw
+
+  # A Cloudflare Tunnel (BEHIND_CLOUDFLARE=tunnel; the tunnel profile, which a kit site's kit.sh turns on with it,
+  # COMPOSE_PROFILES=tunnel in the stack's .env elsewhere): it connects out to Cloudflare, so the site needs no open
+  # port. In Traefik's network namespace, so its requests reach Traefik from loopback (https://localhost:443, the
+  # tunnel's public hostnames' service in Cloudflare's dashboard, No TLS Verify), the only address the tunnel mode of
+  # cloudflare-only and real-ip lets in. The token (the tunnel's, from the dashboard) is its only setting; the names
+  # it serves are set in the dashboard. Recreated with Traefik (it shares its network).
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2   # pinned; to upgrade, read the release notes, change the tag
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}   # empty: cloudflared stops at once and says so (not :? : the stack must render with the profile off)
+    network_mode: service:traefik
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  # Every request's line, for at most a minute, in memory only (never on disk)
+  access-log-raw:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64m,mode=0700"}
 
 networks:
   proxy:

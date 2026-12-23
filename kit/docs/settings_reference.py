@@ -72,6 +72,7 @@ SET_FOR_YOU = {
                         "folder: a second site's marks behind the same Traefik (a staging copy's red bar), or a "
                         "server's own response headers.",
     "ADMIN_MIDDLEWARES": "The same, on Ghost Admin's router.",
+    "SOCIAL_MIDDLEWARES": "The same, on Postiz's and the draft social previews' routers, each with @file after its name.",
     "UPSTREAM_PROXY": "A proxy in front of Traefik whose X-Real-Ip header is believed (a staging copy behind the "
                       "main Traefik).",
     "ENTRYPOINT": "Traefik's entry point for the site's routers (https unless a second site needs another).",

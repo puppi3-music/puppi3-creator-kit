@@ -4,7 +4,8 @@ The live stream on Kubernetes: TinyIce and the Icecast 2 relays its listeners us
 
 Module `live`: the main `tinyice` Deployment (the stack's digest, 1 replica, Recreate; its
 config from Secret `tinyice-config` = `data/icecast/tinyice-data/config.json`, copied onto its PVC only when the
-volume has none, so admin edits stay; history on the same PVC), Service `tinyice` (Traefik, the relays, the bridge's
+volume has none, so admin edits stay, and a volume from before `trusted_proxies` needs it added by hand:
+`stacks/icecast/CLAUDE.md`; history on the same PVC), Service `tinyice` (Traefik, the relays, the bridge's
 `LIVE_STATUS_URL` default, Prometheus) and LoadBalancer `tinyice-source` on 8222 for the streaming software (straight to
 TinyIce: Traefik drops a SOURCE body; all of TinyIce answers there, admin sign-in too, so the site's
 `LIVE_SOURCE_RANGES` becomes its `loadBalancerSourceRanges`, an up.sh patch). Listeners' `/stream-mp3` goes to `tinyice-relay`: **Icecast 2** relays

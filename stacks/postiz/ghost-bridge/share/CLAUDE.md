@@ -13,7 +13,12 @@ change.
   which Traefik routes to the bridge (label on the bridge, priority 100). Staff only: under /ghost/ so the browser
   sends Ghost's `ghost-admin-api-session` cookie (path /ghost), which `staffSignedIn` passes to Ghost's
   `/users/me/` with Origin = the site (from `/site/`), cached 1 min; page, media and saves all need it, and saves
-  also need Origin = the site. The bridge reads the draft via the Admin API (`GHOST_API_URL` = Ghost on
+  also need Origin = the site. A post's ten saves (not Share again now, not the pages) take instead an Admin API
+  token, `Authorization: Ghost <token>` (user asked, 2026-12-18: a posting script sets a draft's Social preview up
+  without a browser): `tokenAccepted` passes it to Ghost's `/posts/?limit=1&fields=id`, cached 1 min per token (never
+  past its `exp`); no Origin check for those (a browser never sends that header by itself), and a request that sends
+  one is judged by it alone. Such a save answers `{ ok }` without redrawing the page (`sendSaved`; cover-upload adds
+  `src`, the picture's address in Ghost, so a script uploads once and picks it for the other network). The bridge reads the draft via the Admin API (`GHOST_API_URL` = Ghost on
   `http://website-puppi3:2368` over the `proxy` network, `GHOST_ADMIN_API_KEY` in the postiz `.env`, e.g. the "Postiz" integration's
   key; a key Ghost turns down (401) gets a page and a start-up log WARNING (`checkGhostKey`) naming
   `GHOST_ADMIN_API_KEY` and how to fix it, plus "staging has its own keys" on a DRY_RUN bridge), runs the publish logic fully dry (never posts or notifies), caches per a hash of the post Ghost sends (not `updated_at`: a tag-only save can leave it as it was). Draws run one at a time; each logs its time, how long it waited for another, and when over 5 s its longest step (`slowestStep`: the biggest gap between its log lines, which the page's Bridge log shows with their seconds since the draw began, `logAt`; user saw "Waiting for <site>" on some loads, 2026-12-03). Each card has
@@ -59,9 +64,9 @@ change.
   shows even when the post has no images. A pick ticks and shows as the poster at once; the save (and an upload) answers
   with the page re-rendered, whose cover cards (`.cover-ed`, `.mock`) and notifications the page swaps in, only the last
   answer of several (user asked why changing it took so long, 2026-12-03: each pick reloaded the page, which waited for a
-  full dry run of the post and then every image and the video again). Neither API takes a
-  cover image through Postiz (v2.24.0: Instagram only `thumb_offset`, a frame; TikTok nothing), so the video goes as it
-  is and `notifyCover` sends each picture last (one notification per picture: "Instagram cover"/"TikTok cover" when they differ, one "Cover" for both when the same), with the steps: Instagram's Edit cover after it's up (or as you post it),
+  full dry run of the post and then every image and the video again). The bridge sends no cover through Postiz (v2.30.1: Instagram's
+  Reels now take a picture, the media item's `thumbnail` -> `cover_url`, not used yet; TikTok only a frame,
+  `thumbnailTimestamp`), so the video goes as it is and `notifyCover` sends each picture last (one notification per picture: "Instagram cover"/"TikTok cover" when they differ, one "Cover" for both when the same), with the steps: Instagram's Edit cover after it's up (or as you post it),
   TikTok's Select cover -> Upload in the inbox (`TIKTOK_METHOD=UPLOAD`) or by hand. Left out where it didn't go, for an
   Instagram Story (no feed post), and for a TikTok posted straight away (`DIRECT_POST`: its cover can't be changed after).
   Real videos only: an audio clip's cover is its artwork. The cards show it as the video's poster.

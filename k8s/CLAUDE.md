@@ -39,6 +39,11 @@ These folders have a CLAUDE.md of their own: open it before working there. This 
   site's ClusterRole and binding (`<ID_PREFIX>-prometheus-kubelet`), `data/k8s/ghost.env` and `data/k8s/s3.env`.
   With an overlay that has `components/s3-gateway` (and no `secrets/s3.env`), it makes the gateway's one account
   once per site (`data/k8s/s3.env`, mode 600, random keys) and adds it as Secret `s3`.
+  `BEHIND_CLOUDFLARE=tunnel`: refuses (before any cluster, not with `--render`) without `TUNNEL_TOKEN` in
+  `secrets/traefik.env`, as kit.sh does; adds `components/tunnel` (before `finish/`); on a cloud overlay (CLOUD set)
+  patches Service `traefik` to a ClusterIP (no paid, public load balancer: only the tunnel comes in), while at home
+  (`selfhosted`, `local`) the LoadBalancer stays, the LAN's way in; after the wait asks cloudflared's `/ready` from
+  Traefik's container for a minute and, if it never says so, prints cloudflared's last lines (doesn't fail).
   Cloud overlays (`finish/`, their values, `replacements.yaml`, the stand-ins' master login): `overlays/CLAUDE.md`.
   `local`/`k3d-*` use k3d's own kubeconfig and refuse any other context; other overlays ask before using kubectl's
   current context.
