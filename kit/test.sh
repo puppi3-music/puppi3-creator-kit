@@ -15,7 +15,8 @@
 #     (no MCP or Kafka server, no CSV worker)
 #   - Live: ffmpeg streams Ogg to TinyIce like the streaming software; /live-status.json shows it, the LIVE NOW bar appears
 #     with the track and plays /stream-mp3; the play and a link out reach the bridge as click beacons
-#   - The bridge: /health, /performance.json, a signed Ghost webhook through Traefik makes a DRY_RUN preview
+#   - The bridge: /health, /performance.json, a signed Ghost webhook through Traefik makes a DRY_RUN preview; a
+#     middleware of the site's own (SOCIAL_MIDDLEWARES) is on Postiz's pages and the social previews, and nowhere else
 #   - The draft preview has the Social preview button; no pets route; no puppi3 in container names, routers, metrics
 #   - A site folder from before kit 1.2.0 (secrets/puppi3.env, data/puppi3/) renders with its own paths and password
 #   - Monitoring: Grafana has every rendered dashboard in the site's folder, no panel names a datasource it lacks, each
@@ -68,6 +69,10 @@ TRYOUT=yes SITE_HOST=kit.test SITE_NAME="Kit Test" ID_PREFIX=kittest BEHIND_CLOU
     STAFF_DEVICE_VERIFICATION=false "$KIT/setup.sh" "$S" --yes >/dev/null || die "setup.sh failed"
 echo "LIVE_PORT=$LP" >> "$S/site.env"
 sedi 's/^GHOST_BRIDGE_DRY_RUN=.*/GHOST_BRIDGE_DRY_RUN=true/' "$S/secrets/postiz.env"
+# a middleware of the site's own for Postiz and the social previews (SOCIAL_MIDDLEWARES; checked with the bridge, below)
+echo "SOCIAL_MIDDLEWARES=my-headers@file" >> "$S/site.env"
+printf '%s\n' 'http:' '  middlewares:' '    my-headers:' '      headers:' '        customResponseHeaders:' \
+    '          X-Kit-Test: social' > "$S/data/traefik/dynamic/my-headers.yml"
 echo "     starting it: kit/kit.sh kit/sites/kit-test up -d"
 T0=$SECONDS; kit up -d 2>&1 | progress "$SP/up.log" || { tail -20 "$SP/up.log"; die "kit.sh up failed"; }
 check "kit.sh warns while anyone can make a Postiz account" grep -q "anyone can make an account on this site's Postiz" "$SP/up.log"
@@ -161,6 +166,14 @@ sig="$(printf '%s%s' "$(cat "$SP/hook.json")" "$ts" | openssl dgst -sha256 -hmac
 hook="$(code "${CF[@]}" -X POST -H 'Content-Type: application/json' -H "X-Ghost-Signature: sha256=$sig, t=$ts" \
     --data-binary @"$SP/hook.json" https://postiz.kit.test/ghost-webhook)"
 check "a signed Ghost webhook through Traefik is accepted (202)" [ "$hook" = 202 ]
+# the site's own middleware (my-headers@file, made before the start): on Postiz's router and the social previews',
+# which SOCIAL_MIDDLEWARES names, and not on the site's own pages (those are SITE_MIDDLEWARES')
+marked() { curl "${R[@]}" "${CF[@]}" -o /dev/null -D - "$1" | grep -qi '^x-kit-test: social'; }
+postiz_marked() { marked https://postiz.kit.test/; }
+wait_for "SOCIAL_MIDDLEWARES: Postiz's pages have the site's own header" 120 postiz_marked &&
+    ok "SOCIAL_MIDDLEWARES: Postiz's pages have the site's own header"
+check "SOCIAL_MIDDLEWARES: the social previews have it too" marked https://kit.test/ghost/social-preview/
+check "SOCIAL_MIDDLEWARES: the site's own pages don't" eval '! marked https://kit.test/'
 preview() { ls "$S/data/postiz/ghost-bridge/data/previews/" 2>/dev/null | grep -q . ||
     docker run --rm -v "$S/data/postiz/ghost-bridge/data:/d:ro" alpine ls /d/previews 2>/dev/null | grep -q .; }
 wait_for "the DRY_RUN share wrote a preview" 30 preview && ok "the DRY_RUN share wrote a preview"

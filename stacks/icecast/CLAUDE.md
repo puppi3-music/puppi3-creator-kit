@@ -16,7 +16,9 @@ admin). What visitors see of it, the LIVE NOW bar, is in the theme (`kit/theme/`
   `advanced_mounts./stream-mp3.burst_size` at 131072: TinyIce's ring is a fixed 512 KB and its default burst is all of
   it, which leaves a listener no slack, so a slow one gets jumped mid-frame (a "record scratch"). TinyIce reads it at
   start: restart it after a change.
-- Wrong passwords: TinyIce bans an address after 5. `trusted_proxies` in its config says whose `X-Forwarded-For` it
+- Wrong passwords: TinyIce bans an address after 5, for 15 minutes (timed 2026-12-22 on `kit/test.sh --keep`'s site,
+  straight to the port: still 403 at 14 minutes, let in at 16; asking again meanwhile doesn't lengthen it; neither
+  number is in TinyIce's README or wiki). `trusted_proxies` in its config says whose `X-Forwarded-For` it
   believes, so it must cover Traefik's address (Docker's networks; a cluster's pods), or Traefik is what gets banned and
   everyone coming through it with it (tried on 2.12.3: the 6th request is dropped, whoever sends it). It takes the
   leftmost address, which a visitor can write, so the public router has `real-ip` after `cloudflare-only`. setup.sh

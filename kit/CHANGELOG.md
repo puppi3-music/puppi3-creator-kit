@@ -96,7 +96,8 @@ there, then restart that deployment.
 
 `SITE_MIDDLEWARES` adds middlewares of your own (your response headers, for example) to the site's pages.
 `SOCIAL_MIDDLEWARES` in `site.env` now does the same for Postiz and the drafts' social previews. It's a comma list too, but
-each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know makes those pages answer 404.
+each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know takes both away: Postiz answers 404,
+and a Social preview opens Ghost Admin instead. Traefik's log names the middleware it couldn't find.
 
 **Your site:** the usual update; nothing changes unless you set it.
 
@@ -177,11 +178,14 @@ else could put text of their own in the bar. The page is still named in the dash
 
 **Restarts:** none.
 
-### For contributors: the Kubernetes test's social preview and stream checks
+### For contributors: the tests' social preview, stream and middleware checks
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
 it read only the start of the page, which failed the check now that the page is bigger. The test now also types five wrong
 stream passwords as one visitor and checks that TinyIce bans that visitor and nobody else.
+
+`kit/test.sh` now gives its site a middleware of its own and checks that `SOCIAL_MIDDLEWARES` puts it on Postiz's pages
+and the social previews, and nowhere else.
 
 **Your site:** nothing to do.
 

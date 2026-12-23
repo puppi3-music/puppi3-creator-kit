@@ -141,7 +141,9 @@ to move anything. Nothing of a site goes in
   no token refused, cloudflared gone with `false`), the kit's theme uploaded through the Admin API, ffmpeg streaming
   Ogg to TinyIce, a muted browser (`theme-test/kit-site.mjs`, `kit/theme-test/CLAUDE.md`: looks like a visitor's Chrome, or Ghost's tracker skips
   it) for the LIVE NOW bar, plays, beacons and a page hit (country from page-hit-country: the browser says UTC), the
-  bridge's health, performance and a signed webhook's DRY_RUN preview, Postiz's search fields in Temporal's Postgres (no
+  bridge's health, performance and a signed webhook's DRY_RUN preview, a middleware of the site's own (`my-headers.yml`,
+  made before the start, named in `SOCIAL_MIDDLEWARES`) on Postiz's pages and the social previews and not on the site's,
+  Postiz's search fields in Temporal's Postgres (no
   Elasticsearch) and its running-job search, and no puppi3 in routers, containers,
   metrics or the rendered config; an old-layout copy of the site (`secrets/puppi3.env`, `data/puppi3/`) rendering with
   its own paths and password. Made as a
