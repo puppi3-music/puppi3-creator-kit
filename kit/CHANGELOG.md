@@ -72,6 +72,9 @@ visitor's own address, and a site made from this version on tells TinyIce to bel
 live module needs that line added by hand, once. TinyIce's admin pages also stay closed on the public name with the new
 Cloudflare Tunnel.
 
+This covers visitors who come through the site. On the stream's own port, 8222, someone on your own network can still get
+round the ban, so keep that port closed to everyone but your streaming software: the Setup guide's Live says how.
+
 **Your site:** only with the live module, and not during a stream. On Compose, after the usual update, open
 `data/icecast/tinyice-data/config.json` in your site's folder, add this line right after the first `{`, then run
 `kit/kit.sh <your site's folder> restart tinyice`:
@@ -166,10 +169,11 @@ else could put text of their own in the bar. The page is still named in the dash
 
 **Restarts:** none.
 
-### For contributors: the Kubernetes test's social preview check
+### For contributors: the Kubernetes test's social preview and stream checks
 
 `k8s/test/test.sh`'s check that the social preview route reaches the bridge no longer fails on a page that works:
-it read only the start of the page, which failed the check now that the page is bigger.
+it read only the start of the page, which failed the check now that the page is bigger. The test now also types five wrong
+stream passwords as one visitor and checks that TinyIce bans that visitor and nobody else.
 
 **Your site:** nothing to do.
 

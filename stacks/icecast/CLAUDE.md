@@ -22,6 +22,12 @@ admin). What visitors see of it, the LIVE NOW bar, is in the theme (`kit/theme/`
   leftmost address, which a visitor can write, so the public router has `real-ip` after `cloudflare-only`. setup.sh
   writes the private ranges; a config from before that needs it added by hand, then TinyIce restarted. The admin router's
   `tinyice-closed` lets in only 192.0.2.255 (nobody): loopback is where a Cloudflare Tunnel's visitors arrive from.
+  `k8s/test/test.sh` tries the ban through Traefik.
+- Port 8222 has no Traefik in front, so nothing replaces a made-up `X-Forwarded-For` there: from an address
+  `trusted_proxies` covers (a private one: the home network, another container, or on Docker Desktop everyone, since all
+  connections arrive from 192.168.65.1), a new one with each try gets round the ban (tried on 2.12.3: 12 wrong
+  passwords, none banned). From a public address it's ignored. So the port stays closed to anyone but the streaming
+  software: a firewall rule, `LIVE_BIND` or `LIVE_SOURCE_RANGES` (the Setup guide's Live).
 - The image is pinned by digest (TinyIce 2.12.3). Hosts and paths come from the instance profile: `SITE_HOST` and
   `DATA_DIR` (required), `LIVE_HOST`, `LAN_DOMAIN` (`instances/CLAUDE.md`).
 - On Kubernetes (`k8s/components/live/`) the same TinyIce takes the stream, and Icecast 2 relays serve listeners'

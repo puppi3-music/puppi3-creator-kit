@@ -40,8 +40,8 @@
 #     with page-hit-country's country; Ghost Admin's GET-only stats route answers, Tinybird's other API doesn't
 #   - live: ffmpeg streams Ogg to TinyIce's port like the streaming software; /live-status.json shows it; a listener through
 #     Traefik gets the 320 kbps mp3 from a relay, and it's the tone; the source drops out and reconnects with another tone,
-#     which the relays carry; a relay pod killed doesn't stop listening; TinyIce's admin 403 on the public name, open on
-#     tinyice.<LAN_DOMAIN>
+#     which the relays carry; a relay pod killed doesn't stop listening; five wrong passwords through Traefik, each claiming
+#     another address, ban that visitor and nobody else; TinyIce's admin 403 on the public name, open on tinyice.<LAN_DOMAIN>
 #   - both mounts renamed in the running TinyIce's config (as its admin would): k8s/up.sh takes the new names, a stream
 #     to the new source mount reaches listeners of the new mp3 mount, from a relay
 #   - social: Postiz through Traefik on postiz.<SITE_HOST> (Cloudflare-only, real-ip); the webhook, the theme's clicks and the social preview
@@ -495,6 +495,22 @@ k delete pod "$(k get pod -l app=tinyice-relay -o jsonpath='{.items[0].metadata.
 third() { mp3 third && near "$(pitch third)" 880; }
 wait_for "with a relay pod killed, listening still works" 5 third && ok "with a relay pod killed, listening still works"
 k rollout status deploy/tinyice-relay --timeout=120s >/dev/null && ok "the relay comes back" || fail "the relay comes back"
+# TinyIce's ban: five wrong stream passwords as one visitor through Traefik, each claiming another address in
+# X-Forwarded-For. They go in by loopback in Traefik's pod (kubectl port-forward, as for the tunnel below), which real-ip
+# believes about CF-Connecting-IP as it does Cloudflare; through the load balancer it passes on the connecting address
+# instead, here a cluster node's, another one each time. /stream-ogg is TinyIce's own (the relays, which serve the mp3,
+# ban nobody)
+kubectl -n kittest port-forward "$(k get pod -l app=traefik -o name | head -1)" 18444:8443 >/dev/null 2>&1 & pf=$!
+for _ in $(seq 20); do nc -z 127.0.0.1 18444 2>/dev/null && break; sleep 0.5; done
+as() { local ip=$1; shift; curl -sk --connect-to live.kit.test:443:127.0.0.1:18444 -H "CF-Connecting-IP: $ip" -w '%{http_code}' "$@"; }
+wrong() { as 203.0.113.66 -H "X-Forwarded-For: 198.51.100.$1" -m 5 -o /dev/null -X PUT -u source:wrong --data-binary x https://live.kit.test/stream-ogg; }
+hears() { rm -f "$SP/heard.ogg"; as "$1" -m 3 -o "$SP/heard.ogg" https://live.kit.test/stream-ogg >/dev/null; [ "$(wc -c <"$SP/heard.ogg" 2>/dev/null || echo 0)" -gt 1000 ]; }
+check "a visitor hears the stream from TinyIce itself" hears 203.0.113.66
+tries="$(for i in 1 2 3 4 5; do wrong "$i"; echo; done | xargs)"
+check "five wrong passwords, each claiming another address, are refused ($tries)" [ "$tries" = "401 401 401 401 401" ]
+check "...and ban that visitor (403)" [ "$(as 203.0.113.66 -m 3 -o /dev/null https://live.kit.test/stream-ogg)" = 403 ]
+check "...and nobody else: another visitor through Traefik still hears it" hears 203.0.113.7
+kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null
 stop_src
 check "TinyIce's admin is closed on the public name" [ "$(code "${CF[@]}" https://live.kit.test/admin)" = 403 ]
 check "...and the public name passes TinyIce the visitor's address (real-ip; its config believes Traefik)" eval 'api routers | python3 -c "import json,sys; r={x[\"name\"]: x for x in json.load(sys.stdin)}; sys.exit(r[\"tinyice@file\"][\"middlewares\"] != [\"cloudflare-only@file\", \"real-ip@file\"])" && k exec deploy/tinyice -c tinyice -- cat /data/config.json | python3 -c "import json,sys; sys.exit(not json.load(sys.stdin)[\"trusted_proxies\"])"'
