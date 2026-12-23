@@ -7,7 +7,7 @@ From 1.2.2 on, each change has a `###` heading saying what it does, a short para
 (what to run, if anything) and **Restarts:** (what goes down, and for how long), each its own paragraph. The release workflow joins wrapped
 lines, since GitHub's release notes break wherever the text does.
 
-## 1.8.2 (not released yet)
+## 1.9.0
 
 **All of it at once:** take a backup first (the Operations guide's Backups): Ghost and Postiz both change their
 databases the first time they start on this version, and the backup is the only way back. Then, at a quiet hour with
