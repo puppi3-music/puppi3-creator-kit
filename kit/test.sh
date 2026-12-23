@@ -70,6 +70,7 @@ echo "LIVE_PORT=$LP" >> "$S/site.env"
 sedi 's/^GHOST_BRIDGE_DRY_RUN=.*/GHOST_BRIDGE_DRY_RUN=true/' "$S/secrets/postiz.env"
 echo "     starting it: kit/kit.sh kit/sites/kit-test up -d"
 T0=$SECONDS; kit up -d 2>&1 | progress "$SP/up.log" || { tail -20 "$SP/up.log"; die "kit.sh up failed"; }
+check "kit.sh warns while anyone can make a Postiz account" grep -q "anyone can make an account on this site's Postiz" "$SP/up.log"
 ghost_up() { docker exec traefik wget -qO /dev/null --header 'X-Forwarded-Proto: https' http://kittest-ghost:2368/ghost/api/admin/site/ 2>/dev/null; }
 wait_for "Ghost answers Traefik" 90 ghost_up
 
@@ -334,7 +335,9 @@ check "tunnel off: cloudflared is gone" [ -z "$(docker ps -aq --filter name='^ki
 
 echo "== a module switched off"
 profile MODULES analytics,social,monitoring
+sedi 's/^POSTIZ_DISABLE_REGISTRATION=.*/POSTIZ_DISABLE_REGISTRATION=true/' "$S/secrets/postiz.env"
 T0=$SECONDS; kit up -d 2>&1 | progress "$SP/off-up.log" || { tail -20 "$SP/off-up.log"; fail "kit.sh up with live off"; }
+check "sign-ups closed: kit.sh's warning is gone" eval '! grep -q "anyone can make an account" "$SP/off-up.log"'
 check "live off: TinyIce's container is gone" [ -z "$(docker ps -aq --filter name='^tinyice$')" ]
 prom_jobs() { docker exec kittest-prometheus wget -qO- 'http://localhost:9090/api/v1/targets' 2>/dev/null; }
 no_tinyice_job() { prom_jobs | grep -q '"job":"prometheus"' && ! prom_jobs | grep -q '"job":"tinyice"'; }

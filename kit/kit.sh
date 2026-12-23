@@ -220,6 +220,17 @@ lan_probe() {
     [ "$n" = 2 ] || echo "  (They weren't made by this site: another site's may use them too.)" >&2
 }
 
+# After an up: said each time while Postiz lets anyone make an account (setup.sh leaves sign-ups open for the owner's
+# own). Postiz takes anything but `true` as open; compose takes nothing set as `true`.
+signups_open() {
+    [ "${1:-}" = up ] || return 0
+    case ",$MODULES," in *,social,*) ;; *) return 0 ;; esac
+    local v; v="$(sed -n 's/^POSTIZ_DISABLE_REGISTRATION=//p' "$SITE_DIR/secrets/postiz.env" 2>/dev/null | tail -1 | sed 's/[[:space:]]*#.*//; s/["'"'"']//g')" || true
+    case "$v" in true|"") return 0 ;; esac
+    echo "kit.sh: warning: anyone can make an account on this site's Postiz (POSTIZ_DISABLE_REGISTRATION=$v)." >&2
+    echo "  Once you've made yours, set it to true in $SITE_DIR/secrets/postiz.env and run this up again." >&2
+}
+
 compose() { docker compose "${args[@]}" "$@"; }
 # A module switched off since its containers were made: up leaves them running (Compose skips services outside the
 # active profiles), so they're stopped and removed here first, with their anonymous volumes (the data stays in data/)
@@ -278,3 +289,4 @@ if [ "${1:-}" = up ] && [ -n "${mon:-}" ] && [ -n "${alerts_before:-}" ] && [ "$
     [ "$(docker inspect -f '{{.State.Running}}' "$ID_PREFIX-grafana" 2>/dev/null)" = true ]; then
     docker restart "$ID_PREFIX-grafana" >/dev/null && echo "kit.sh: Grafana restarted to read the changed alert rules"
 fi
+signups_open "$@"

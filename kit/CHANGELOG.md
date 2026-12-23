@@ -146,6 +146,17 @@ there's nothing to rebuild.
 **Restarts:** Postiz with its databases and Temporal, a few minutes (the same restart as above); Grafana and Prometheus,
 a minute without the dashboards; the bridge, a few seconds.
 
+### A warning while anyone can make a Postiz account
+
+Setup leaves Postiz's sign-ups open so you can make your own account. `kit/kit.sh` now says so after every `up` until
+they're closed, since anyone who finds the address could make one too.
+
+**Your site:** if you see the warning and your account is made, set `POSTIZ_DISABLE_REGISTRATION=true` in
+`secrets/postiz.env` and run `up -d` again. On Kubernetes nothing warns you: check that line yourself, then run
+`k8s/up.sh` again.
+
+**Restarts:** none, or Postiz once when you close sign-ups.
+
 ### Grafana: the Page dashboard's top bar says just "Page"
 
 It used to repeat the page's address, which comes from the link that opened the dashboard, so a link made by someone
