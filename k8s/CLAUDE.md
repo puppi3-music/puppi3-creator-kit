@@ -24,7 +24,11 @@ These folders have a CLAUDE.md of their own: open it before working there. This 
   restart Ghost; a Secret per `secrets/<stack>.env`, named after the stack (`secrets/puppi3.env`, a site's from before
   kit 1.2.0, is Secret `ghost` all the same); the kit's images: `images/built.env`'s when there is one, else this
   version's published ones, `ghcr.io/puppi3-music/puppi3-creator-kit/<name>:<kit/VERSION>`),
-  renders it to `rendered.yaml` (`--load-restrictor LoadRestrictionsNone`: the base reads `stacks/traefik/dynamic/`),
+  renders it to `rendered.yaml` (`--load-restrictor LoadRestrictionsNone`: the base reads `stacks/traefik/dynamic/`;
+  the site's own Traefik files, `data/traefik/dynamic/*.yml` less `kit-*.yml` and `lan-only.yml`, join ConfigMap
+  `traefik-dynamic` as `own-<name>`, so `SITE_MIDDLEWARES`/`SOCIAL_MIDDLEWARES` can name a middleware of the site's own
+  as on Compose; added 2026-12-22 so the k3d test could check both settings with a real middleware: before that the
+  cluster had only the kit's files),
   applies it to namespace `<ID_PREFIX>`, deletes the generated ConfigMaps/Secrets the apply no longer named (their
   names carry a hash), and waits (5 min; `UP_TIMEOUT=<s>` for a first slow image pull) until every Job has finished and every Deployment and StatefulSet is ready (Jobs are
   deleted before each apply, so tb-setup runs on every up, as on Compose), printing what it waits for every 30 s and

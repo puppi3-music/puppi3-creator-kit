@@ -45,7 +45,9 @@
 #   - both mounts renamed in the running TinyIce's config (as its admin would): k8s/up.sh takes the new names, a stream
 #     to the new source mount reaches listeners of the new mp3 mount, from a relay
 #   - social: Postiz through Traefik on postiz.<SITE_HOST> (Cloudflare-only, real-ip); the webhook, the theme's clicks and the social preview
-#     reach the bridge; Postiz's search fields in Temporal's Postgres (no Elasticsearch) and its running-job search;
+#     reach the bridge; a middleware of the site's own (data/traefik/dynamic/) on the site's pages (SITE_MIDDLEWARES) and on
+#     Postiz's and the social previews' (SOCIAL_MIDDLEWARES); Postiz's search
+#     fields in Temporal's Postgres (no Elasticsearch) and its running-job search;
 #     the bridge has Tinybird's tokens; with listeners on the relays, its live shows count the
 #     listeners, not the relays; a new bridge pod keeps its data
 #   - monitoring: Grafana on grafana.<SITE_HOST> (Cloudflare-only, real-ip) and grafana.<LAN_DOMAIN>, every dashboard
@@ -141,6 +143,11 @@ echo "== setup, images, render"
 SITE_HOST=kit.test SITE_NAME="Kit Test" ID_PREFIX=kittest TLS_RESOLVER=self BEHIND_CLOUDFLARE=true MODULES=analytics,live,social,monitoring \
     ACME_EMAIL=kit@example.com NTFY_URL= "$KIT/setup.sh" "$S" --yes >/dev/null || die "setup.sh failed"
 echo "STAFF_DEVICE_VERIFICATION=false" >> "$S/site.env"
+# a middleware of the site's own (data/traefik/dynamic/, which up.sh adds to Traefik's files), named for the site's
+# pages (SITE_MIDDLEWARES) and for Postiz's and the social previews' (SOCIAL_MIDDLEWARES): checked under "== social"
+printf '%s\n' 'http:' '  middlewares:' '    my-headers:' '      headers:' '        customResponseHeaders:' \
+    '          X-Kit-Test: own' > "$S/data/traefik/dynamic/my-headers.yml"
+printf 'SITE_MIDDLEWARES=my-headers\nSOCIAL_MIDDLEWARES=my-headers@file\n' >> "$S/site.env"
 # Ghost's mail settings (k8s/base/ghost.yaml: Secret ghost-mail, optional)
 printf 'mail__from=kit@example.com\n' > "$S/secrets/ghost-mail.env"
 [ "$RENDER_ONLY" = 1 ] || "$K8S/build-images.sh" --registry k3d >"$SP/build.log" 2>&1 || { cat "$SP/build.log"; die "build-images.sh failed"; }
@@ -329,6 +336,12 @@ sys.exit(not all("cloudflare-only@file" in r.get(n, {}).get("middlewares", []) f
          or "real-ip@file" not in r.get("postiz@file", {}).get("middlewares", []))'; }
 check "...and its routes, the webhook's and the social preview's are Cloudflare-only (Postiz's with real-ip)" cf_routers
 check "Ghost's webhook reaches the bridge (unsigned: 401)" [ "$(code "${CF[@]}" -X POST -d '{}' https://postiz.kit.test/ghost-webhook)" = 401 ]
+# the site's own middleware (my-headers.yml in its data/traefik/dynamic/, made before the start)
+marked() { curl "${R[@]}" "${CF[@]}" -o /dev/null -D - "$1" | grep -qi '^x-kit-test: own'; }
+check "a middleware of the site's own is among Traefik's (from data/traefik/dynamic/)" eval 'api middlewares | grep "\"my-headers@file\"" >/dev/null'
+check "SITE_MIDDLEWARES: the site's pages have its header" marked https://kit.test/
+check "SOCIAL_MIDDLEWARES: Postiz's pages and the social previews have it" eval 'marked https://postiz.kit.test/ && marked https://kit.test/ghost/social-preview/'
+check "...and the webhook's route, which neither names, doesn't" eval '! marked https://postiz.kit.test/ghost-webhook'
 # Temporal keeps its searchable records in its Postgres (no Elasticsearch): Postiz added its two fields at start
 tmp() { k exec deploy/postiz-temporal -c temporal -- sh -c 'temporal --address "$(hostname -i):7233" "$@"' sh "$@"; }
 pz_fields() { local l; l="$(tmp operator search-attribute list -n default 2>/dev/null)" || return 1

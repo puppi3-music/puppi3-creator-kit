@@ -12,7 +12,7 @@ too (`k8s/components/CLAUDE.md`); `up.sh` and the rest: `k8s/CLAUDE.md`.
   resolvers on a small PVC, metrics on :8082 with Service `traefik-metrics`). Routes come only from the file
   provider: ConfigMap `traefik-dynamic` = the stacks' own templates (`puppi3.yml` as `site.yml`, `cloudflare-only`,
   `real-ip`, `page-hit-country`) plus `k8s/base/traefik/{lan-only,dashboard}.yml`; a module's component adds its route
-  files to it (`behavior: merge`). Traefik reads the mounted ConfigMap folder without doubling (checked). Its
+  files to it (`behavior: merge`), and `up.sh` the site's own (`own-<name>`, from its `data/traefik/dynamic/`). Traefik reads the mounted ConfigMap folder without doubling (checked). Its
   environment is the `site` ConfigMap plus `GHOST_UPSTREAM=http://ghost:2368` (and from Secret `traefik`, optional:
   `ACME_EMAIL`, `CLOUDFLARE_DNS_API_TOKEN`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, both of the last two =
   `site.yml`'s Turnstile sign-up route); the other upstreams' defaults are

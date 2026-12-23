@@ -15,7 +15,8 @@ nothing about to be posted and no stream running, `kit/kit.sh <folder> up -d` (C
 `k8s/up.sh <folder> <overlay>` (Kubernetes) brings everything below: a minute or two without the site while Ghost
 starts, a few minutes without Postiz. Afterwards, with the live module, add one line to TinyIce's settings (Wrong
 passwords on the live stream's server, below), and close Postiz's sign-ups if `kit/kit.sh` warns that they're open.
-There's no theme to upload this time.
+There's no theme to upload this time. On Kubernetes, before updating, look at what's in your site's
+`data/traefik/dynamic/`: files of your own there are loaded from this version on (Your own Traefik middlewares, below).
 
 ### The Social preview's settings can be set by a script
 
@@ -99,9 +100,15 @@ there, then restart that deployment.
 each name needs `@file` after it: `my-headers@file`. A name Traefik doesn't know takes both away: Postiz answers 404,
 and a Social preview opens Ghost Admin instead. Traefik's log names the middleware it couldn't find.
 
-**Your site:** the usual update; nothing changes unless you set it.
+On Kubernetes neither setting could name a middleware of your own, since the cluster's Traefik had only the kit's
+files. `k8s/up.sh` now gives it your site's own too: the `.yml` files in your site's folder under
+`data/traefik/dynamic/`, as on Compose (all but `kit-*.yml` and `lan-only.yml`).
 
-**Restarts:** none, or Postiz and the bridge once if you set it.
+**Your site:** the usual update; nothing changes unless you set it. On Kubernetes, look in `data/traefik/dynamic/`
+first: files of your own there were ignored until now, and are loaded from this version on.
+
+**Restarts:** none, or Postiz and the bridge once if you set it. On Kubernetes, Traefik for a few seconds when your
+own files change.
 
 ### Traefik 3.7.23
 
@@ -184,8 +191,9 @@ else could put text of their own in the bar. The page is still named in the dash
 it read only the start of the page, which failed the check now that the page is bigger. The test now also types five wrong
 stream passwords as one visitor and checks that TinyIce bans that visitor and nobody else.
 
-`kit/test.sh` now gives its site a middleware of its own and checks that `SOCIAL_MIDDLEWARES` puts it on Postiz's pages
-and the social previews, and nowhere else.
+`kit/test.sh` and `k8s/test/test.sh` now give their site a middleware of its own and check that `SOCIAL_MIDDLEWARES` puts
+it on Postiz's pages and the social previews and nowhere else, and on Kubernetes that `SITE_MIDDLEWARES` puts it on the
+site's pages.
 
 **Your site:** nothing to do.
 

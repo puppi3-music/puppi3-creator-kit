@@ -70,7 +70,8 @@ SET_FOR_YOU = {
     "BRIDGE_UPSTREAM": "Where the bridge answers (the kit's own name is the default).",
     "SITE_MIDDLEWARES": "Extra Traefik middlewares on the site's router, a comma list of those in Traefik's dynamic "
                         "folder: a second site's marks behind the same Traefik (a staging copy's red bar), or a "
-                        "server's own response headers.",
+                        "server's own response headers. A kit site's own files go in its data/traefik/dynamic/, "
+                        "on Compose and on Kubernetes (any name but kit-*.yml and lan-only.yml).",
     "ADMIN_MIDDLEWARES": "The same, on Ghost Admin's router.",
     "SOCIAL_MIDDLEWARES": "The same, on Postiz's and the draft social previews' routers, each with @file after its name.",
     "UPSTREAM_PROXY": "A proxy in front of Traefik whose X-Real-Ip header is believed (a staging copy behind the "

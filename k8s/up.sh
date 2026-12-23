@@ -374,6 +374,25 @@ rel() { python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2
         echo "  - name: social"
         echo "    literals: [POSTIZ_DOMAIN=$(sed -n 's/^POSTIZ_DOMAIN=//p' "$SITE_DIR/secrets/postiz.env" | tail -1)]"
     fi
+    # the site's own Traefik files (its middlewares and routes, as beside the kit's on Compose): data/traefik/dynamic/,
+    # less the Compose kit's copies (kit-*.yml) and lan-only.yml (the cluster's own is k8s/base/traefik/), added to
+    # traefik-dynamic as own-<name>, so none can take the place of one of the kit's
+    own=()
+    for f in "$SITE_DIR"/data/traefik/dynamic/*.yml "$SITE_DIR"/data/traefik/dynamic/*.yaml; do
+        [ -f "$f" ] || continue
+        b="$(basename "$f")"
+        case "$b" in
+            kit-*|lan-only.yml) continue ;;
+            *[!A-Za-z0-9._-]*) echo "up.sh: note: $f is left out: name it with letters, digits, . _ - only" >&2; continue ;;
+        esac
+        own+=("      - own-$b=$(rel "$f")")
+    done
+    if [ ${#own[@]} -gt 0 ]; then
+        echo "  - name: traefik-dynamic"
+        echo "    behavior: merge"
+        echo "    files:"
+        printf '%s\n' "${own[@]}"
+    fi
     # monitoring: the rendered dashboards (a ConfigMap each) and alert rules, Prometheus's jobs (components/monitoring/)
     if [ "$MON" = 1 ]; then
         for f in "$mon"/dashboards/*.json; do
