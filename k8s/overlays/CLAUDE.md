@@ -32,7 +32,7 @@ one the Setup guide's EKS/GKE section (`kit/docs/setup-guide.html`).
   (ServiceAccount `cloud-sql`, Workload Identity annotation `CLOUD_SQL_SA` via `replacements.yaml`).
   `finish/`: cloud-postgres; **`cloud-sql-proxy.yaml`**, a strategic merge on Ghost, Grafana, Postiz, Temporal, the
   bridge (it reads Postiz's database) and the Jobs grafana-ro-ghost, grafana-ro-postiz, postgres-logins: the Cloud
-  SQL Auth Proxy (2.26.0, its `-alpine` image for the shell) as a native sidecar (an init container with
+  SQL Auth Proxy (2.28.4, its `-alpine` image for the shell) as a native sidecar (an init container with
   `restartPolicy: Always`; a strategic merge puts it first, before Ghost's wait-for-db and the login waits; a Job
   still finishes), on 127.0.0.1:3306 and, when `POSTGRES_INSTANCE` is set (social), :5432 (`MYSQL_INSTANCE`,
   `POSTGRES_INSTANCE`, `CLOUD_SQL_PROXY_FLAGS` from ConfigMap `cloud`; never ConfigMap `site`, whose new name with

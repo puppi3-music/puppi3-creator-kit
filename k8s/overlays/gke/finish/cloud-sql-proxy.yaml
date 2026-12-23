@@ -21,7 +21,7 @@ spec:
           hostnames: [mysql, postiz-postgres, postiz-temporal-postgres]
       initContainers:
         - name: cloud-sql-proxy
-          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.26.0-alpine
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.4-alpine
           restartPolicy: Always
           command: [sh, -c]
           args:

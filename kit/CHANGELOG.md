@@ -130,6 +130,22 @@ the usual update. Afterwards, look at Postiz's calendar and channels.
 
 **Restarts:** Postiz, a few minutes. A post due in that time goes out when it's back.
 
+### Security updates for the databases, Temporal, Grafana and Prometheus
+
+The programs around Ghost and Postiz move to their newest security fixes: PostgreSQL 17.12 and 16.16, Redis 7.2.17,
+Temporal 1.28.4 and its web page 2.61.0, Grafana 13.2.9, Prometheus 3.13.7 (from 3.5.0), cAdvisor 0.61.1, node-exporter
+1.13.1, blackbox-exporter 0.30.0, and Node.js 24.24.0 under the bridge. On Kubernetes also json-exporter 0.8.0, Google's
+Cloud SQL proxy 2.28.4, and Alpine 3.22.8 under the stream's relays. Your posts, channels, scheduled jobs, dashboards and
+their history stay.
+
+PostgreSQL's notes ask for two kinds of index to be rebuilt after this update. The kit's databases have neither, so
+there's nothing to rebuild.
+
+**Your site:** the usual update.
+
+**Restarts:** Postiz with its databases and Temporal, a few minutes (the same restart as above); Grafana and Prometheus,
+a minute without the dashboards; the bridge, a few seconds.
+
 ### Grafana: the Page dashboard's top bar says just "Page"
 
 It used to repeat the page's address, which comes from the link that opened the dashboard, so a link made by someone

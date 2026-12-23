@@ -103,9 +103,9 @@ services:
       # Relative on purpose: a stack manager that runs compose inside its own container (stacks/CLAUDE.md)
       # wouldn't see an absolute host path here (volumes are fine - the host resolves those).
       context: ./ghost-bridge
-      # node:24.22.0-alpine + ffmpeg (for audio clips); no Dockerfile needed
+      # node:24.24.0-alpine + ffmpeg (for audio clips); no Dockerfile needed
       dockerfile_inline: |
-        FROM node:24.22.0-alpine
+        FROM node:24.24.0-alpine
         RUN apk add --no-cache ffmpeg
     image: postiz-ghost-bridge:local
     pull_policy: build
@@ -323,7 +323,7 @@ services:
         condition: service_started
 
   postiz-postgres:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     container_name: postiz-postgres
     restart: unless-stopped
     environment:
@@ -345,7 +345,7 @@ services:
       start_period: 10s
 
   postiz-redis:
-    image: redis:7.2.16
+    image: redis:7.2.17
     container_name: postiz-redis
     restart: unless-stopped
     volumes:
@@ -363,7 +363,7 @@ services:
   # Temporal (workflow engine Postiz uses for scheduling/publishing)
   # -----------------------
   postiz-temporal-postgres:
-    image: postgres:16.15
+    image: postgres:16.16
     container_name: postiz-temporal-postgres
     restart: unless-stopped
     environment:
@@ -381,7 +381,7 @@ services:
       start_period: 10s
 
   postiz-temporal:
-    image: temporalio/auto-setup:1.28.1
+    image: temporalio/auto-setup:1.28.4
     container_name: postiz-temporal
     restart: unless-stopped
     environment:
@@ -415,7 +415,7 @@ services:
   # an ssh tunnel, ssh -L 8233:127.0.0.1:8233 <you>@<this machine>, then http://localhost:8233
   # Remove this service if you don't want it.
   postiz-temporal-ui:
-    image: temporalio/ui:2.34.0
+    image: temporalio/ui:2.61.0
     container_name: postiz-temporal-ui
     restart: unless-stopped
     environment:
